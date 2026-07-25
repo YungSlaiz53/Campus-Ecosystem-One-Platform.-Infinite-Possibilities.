@@ -12,7 +12,10 @@ import {
   Sparkles,
   RefreshCw,
   UserCheck,
-  User
+  User,
+  Camera,
+  Upload,
+  Image as ImageIcon
 } from 'lucide-react';
 import { ComplaintTicket, ComplaintCategory, ComplaintUrgency, TicketStatus } from '../../types';
 import { UserProfile } from '../../types';
@@ -35,6 +38,8 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
   const [description, setDescription] = useState('');
   const [location, setLocation] = useState('');
   const [selectedBuilding, setSelectedBuilding] = useState(CAMPUS_BUILDINGS[0].id);
+  const [imageEvidence, setImageEvidence] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [isAnalyzingAi, setIsAnalyzingAi] = useState(false);
 
   // Filter State
@@ -50,8 +55,37 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
     setComplaints(list);
   };
 
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFormError(null);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      if (event.target?.result) {
+        setImageEvidence(event.target.result as string);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleFileComplaint = async () => {
-    if (!title.trim() || !description.trim()) return;
+    setFormError(null);
+    if (!title.trim() || !description.trim()) {
+      setFormError('Please fill in the title and description.');
+      return;
+    }
+
+    if (!imageEvidence) {
+      setFormError('Photo evidence / proof is COMPULSORY for submitting a Campus Pulse ticket!');
+      return;
+    }
+
+    if (user && user.points < 100) {
+      setFormError(`Insufficient Points! Submitting a ticket costs 100 PTS. You currently have ${user.points} PTS. Complete quizzes in Learn to Earn to earn non-withdrawable campus points.`);
+      return;
+    }
+
     setIsAnalyzingAi(true);
 
     try {
@@ -68,6 +102,7 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
         urgency: aiAnalysis.urgency,
         location: locName,
         buildingId: selectedBuilding,
+        imageEvidence: imageEvidence,
         reportedBy: user ? `${user.name} (${user.regNumber})` : 'Alex Vance (U22CS1045)',
         reportedAt: new Date().toLocaleString([], { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
         status: 'Submitted',
@@ -82,14 +117,14 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
       if (user && onUserUpdate) {
         const updated = await recordUserActivity(
           user.id,
-          'Submitted Facility Complaint',
-          `Filed ticket #${ticket.id}: "${title}" at ${locName}`,
+          'Submitted Campus Pulse Ticket',
+          `Filed ticket #${ticket.id} (-100 PTS used for submission cost)`,
           {
             complaintsFiled: (user.complaintsFiled || 0) + 1,
             complaintsPending: (user.complaintsPending || 0) + 1
           },
-          15,
-          25
+          -100, // Deduct 100 PTS
+          10
         );
         if (updated) onUserUpdate(updated);
       }
@@ -98,6 +133,8 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
       setTitle('');
       setDescription('');
       setLocation('');
+      setImageEvidence(null);
+      setFormError(null);
     } catch (err) {
       console.error('Failed to submit complaint:', err);
     } finally {
@@ -163,6 +200,12 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
         </div>
 
         <div className="flex items-center gap-3">
+          {/* Ticket Redemption Points Badge */}
+          <div className="hidden lg:flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5C518]/10 border border-[#F5C518]/30 text-[#F5C518] text-xs font-mono font-bold">
+            <Sparkles className="w-4 h-4 text-[#F5C518]" />
+            <span>Redeemable Tickets: {Math.floor((user?.points || 0) / 100)} Tickets ({user?.points || 0} PTS)</span>
+          </div>
+
           {/* View Toggle */}
           <div className="bg-[#0B0D11] p-1 rounded-xl border border-[#2A2E35] flex items-center gap-1">
             <button
@@ -250,27 +293,79 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              rows={4}
+              rows={3}
               placeholder="Describe what is wrong, how severe it is, and whether it poses an immediate electrical/safety hazard..."
               className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl p-3 text-white focus:outline-none focus:border-[#F5C518] text-xs leading-relaxed"
             />
           </div>
 
-          <div className="flex items-center justify-end pt-2">
+          {/* Compulsory Image Evidence Upload */}
+          <div className="text-xs space-y-1.5">
+            <label className="block text-[#F5C518] font-bold flex items-center gap-1.5">
+              <Camera className="w-4 h-4" />
+              Upload Image Evidence / Photo Proof <span className="text-red-400 font-extrabold">* (Compulsory)</span>
+            </label>
+            
+            <div className="p-4 rounded-xl bg-[#0B0D11] border-2 border-dashed border-[#2A2E35] hover:border-[#F5C518]/50 transition-colors relative flex flex-col items-center justify-center min-h-[120px]">
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+              />
+              {imageEvidence ? (
+                <div className="flex flex-col items-center gap-2">
+                  <img
+                    src={imageEvidence}
+                    alt="Evidence Preview"
+                    className="w-32 h-24 object-cover rounded-lg border border-[#2A2E35]"
+                  />
+                  <span className="text-[11px] text-emerald-400 font-bold flex items-center gap-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Photo Evidence Attached
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5 text-center">
+                  <Upload className="w-6 h-6 text-[#9CA3AF]" />
+                  <span className="text-xs font-semibold text-white">Click or Snap Photo Proof</span>
+                  <span className="text-[10px] text-red-400">Photo evidence is required to file a ticket</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Error Banner */}
+          {formError && (
+            <div className="p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-xs text-red-300 flex items-center gap-2 font-medium">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-2 border-t border-[#2A2E35]">
+            <div className="text-xs font-bold text-[#F5C518] flex items-center gap-1">
+              <span>Cost: 100 Non-Withdrawable PTS</span>
+              {user && (
+                <span className="text-[11px] text-[#9CA3AF] font-normal">
+                  (You have: {user.points} PTS)
+                </span>
+              )}
+            </div>
+
             <button
               onClick={handleFileComplaint}
-              disabled={isAnalyzingAi || !title || !description}
+              disabled={isAnalyzingAi || !title || !description || !imageEvidence}
               className="px-5 py-2.5 rounded-xl bg-[#F5C518] hover:bg-[#D4A017] text-[#0B0D11] font-bold text-xs flex items-center gap-2 transition-all shadow-md shadow-[#F5C518]/20 disabled:opacity-50"
             >
               {isAnalyzingAi ? (
                 <>
                   <RefreshCw className="w-4 h-4 animate-spin" />
-                  Gemma 4 Categorizing & Dispatching...
+                  Categorizing & Dispatching...
                 </>
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  Submit Ticket (AI Auto-Route)
+                  Submit Ticket (-100 PTS)
                 </>
               )}
             </button>
@@ -336,14 +431,29 @@ export const CampusPulseModule: React.FC<CampusPulseModuleProps> = ({ user, onUs
               </div>
             </div>
 
-            {/* Ticket Content */}
-            <div>
-              <h3 className="text-sm font-bold text-white">{ticket.title}</h3>
-              <p className="text-xs text-[#9CA3AF] mt-1.5 leading-relaxed">{ticket.description}</p>
-              <div className="text-xs text-[#F5C518] mt-2 font-semibold flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5" />
-                {ticket.location}
+            {/* Ticket Content & Evidence */}
+            <div className="flex flex-col md:flex-row items-start justify-between gap-4">
+              <div className="flex-1">
+                <h3 className="text-sm font-bold text-white">{ticket.title}</h3>
+                <p className="text-xs text-[#9CA3AF] mt-1.5 leading-relaxed">{ticket.description}</p>
+                <div className="text-xs text-[#F5C518] mt-2 font-semibold flex items-center gap-1">
+                  <Building2 className="w-3.5 h-3.5" />
+                  {ticket.location}
+                </div>
               </div>
+
+              {ticket.imageEvidence && (
+                <div className="shrink-0">
+                  <div className="text-[10px] text-[#9CA3AF] mb-1 font-semibold flex items-center gap-1">
+                    <Camera className="w-3 h-3 text-[#F5C518]" /> Photo Proof
+                  </div>
+                  <img
+                    src={ticket.imageEvidence}
+                    alt="Ticket Evidence"
+                    className="w-32 h-24 object-cover rounded-xl border border-[#2A2E35] bg-[#0B0D11]"
+                  />
+                </div>
+              )}
             </div>
 
             {/* AI Insights & Action Plan */}

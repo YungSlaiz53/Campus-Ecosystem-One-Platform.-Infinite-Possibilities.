@@ -114,10 +114,17 @@ export const AiStatusModal: React.FC<AiStatusModalProps> = ({
             </select>
           </div>
 
+          <div className="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-300 text-[11px] leading-relaxed flex items-start gap-2">
+            <Cpu className="w-4 h-4 shrink-0 mt-0.5 text-purple-400" />
+            <span>
+              <strong>Python Offline Gemma Server:</strong> Run <code className="bg-[#0B0D11] px-1 py-0.5 rounded text-[#F5C518]">python local_gemma_server.py</code> on your PC after placing your downloaded Gemma 4 <code className="text-[#F5C518]">.gguf</code> model file in the <code className="bg-[#0B0D11] px-1 py-0.5 rounded text-[#F5C518]">./models/</code> directory for 100% offline model execution!
+            </span>
+          </div>
+
           <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-300 text-[11px] leading-relaxed flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-blue-400" />
             <span>
-              If Ollama is not running locally on your computer, Campus Ecosystem automatically uses the built-in local Gemma 4 Offline Engine so all quizzes, complaints, and navigation work instantly.
+              If local Python or Ollama is not active on your machine, Campus Ecosystem seamlessly uses the built-in local Gemma 4 Offline Engine so all quizzes, complaints, and navigation continue working instantly without internet.
             </span>
           </div>
 

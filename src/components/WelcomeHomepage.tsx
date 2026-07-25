@@ -209,7 +209,7 @@ export const WelcomeHomepage: React.FC<WelcomeHomepageProps> = ({
           transition={{ delay: 0.5, duration: 0.8 }}
           className="text-sm sm:text-base md:text-lg text-[#9CA3AF] max-w-2xl sm:max-w-3xl leading-relaxed font-normal mb-10"
         >
-          An AI-powered offline campus platform that connects learning, student services, campus navigation, career development, and university resources into one intelligent ecosystem.
+          Your privacy-first offline AI campus engine. Practice lecture quizzes to earn reward points, track facility reports, and consult your career advisor.
         </motion.p>
 
         {/* Feature Pill Chips */}

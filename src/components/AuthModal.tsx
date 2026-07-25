@@ -51,8 +51,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showLoginPassword, setShowLoginPassword] = useState(false);
 
   // Admin Login State
-  const [adminRegNumber, setAdminRegNumber] = useState('CEM-Admin1');
-  const [adminPassword, setAdminPassword] = useState('1234567890');
+  const [adminRegNumber, setAdminRegNumber] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
 
   // Staff State
   const [staffMode, setStaffMode] = useState<'register' | 'login'>('register');
@@ -499,46 +499,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 System Administrator Portal • Configure system, manage staff approvals & system logs.
               </div>
 
-              {/* Administrator Quick Select */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
-                  Quick Select Administrator
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminRegNumber('CEM-Admin1');
-                      setAdminPassword('1234567890');
-                    }}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
-                      adminRegNumber === 'CEM-Admin1'
-                        ? 'bg-purple-500/20 border-purple-500 text-white'
-                        : 'bg-[#0B0D11] border-[#2A2E35] text-[#9CA3AF] hover:text-white'
-                    }`}
-                  >
-                    <div className="text-xs font-bold">Admin 1</div>
-                    <div className="text-[10px] font-mono">CEM-Admin1</div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdminRegNumber('CEM-Admin2');
-                      setAdminPassword('1234567890');
-                    }}
-                    className={`p-2.5 rounded-xl border text-left transition-all ${
-                      adminRegNumber === 'CEM-Admin2'
-                        ? 'bg-purple-500/20 border-purple-500 text-white'
-                        : 'bg-[#0B0D11] border-[#2A2E35] text-[#9CA3AF] hover:text-white'
-                    }`}
-                  >
-                    <div className="text-xs font-bold">Admin 2</div>
-                    <div className="text-[10px] font-mono">CEM-Admin2</div>
-                  </button>
-                </div>
-              </div>
-
               <div>
                 <label className="block text-xs font-bold text-[#9CA3AF] uppercase tracking-wider mb-1.5">
                   Admin ID / Registration Number
@@ -546,9 +506,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="text"
                   required
+                  placeholder="e.g. CEM-Admin1 or CEM-Admin2"
                   value={adminRegNumber}
                   onChange={(e) => setAdminRegNumber(e.target.value.toUpperCase())}
-                  className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-[#9CA3AF] focus:outline-none focus:border-purple-500"
                 />
               </div>
 
@@ -559,9 +520,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="password"
                   required
+                  placeholder="Enter administrator password"
                   value={adminPassword}
                   onChange={(e) => setAdminPassword(e.target.value)}
-                  className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-purple-500"
+                  className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-[#9CA3AF] focus:outline-none focus:border-purple-500"
                 />
               </div>
 

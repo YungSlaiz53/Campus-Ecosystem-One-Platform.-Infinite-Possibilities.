@@ -93,6 +93,7 @@ export async function askAi(prompt: string, systemInstruction?: string, jsonMode
 export async function generateQuizFromNotes(noteTitle: string, noteContent: string): Promise<{
   summary: string;
   keyConcepts: string[];
+  difficulty: 'Easy' | 'Medium' | 'Hard';
   quizzes: Array<{
     id: string;
     question: string;
@@ -102,12 +103,14 @@ export async function generateQuizFromNotes(noteTitle: string, noteContent: stri
   }>;
 }> {
   const prompt = `Analyze the following university lecture notes titled "${noteTitle}" and generate a structured JSON object.
+Evaluate the document difficulty level as "Easy" (introductory/basic), "Medium" (intermediate/applied), or "Hard" (advanced/mathematical/dense).
 Lecture Content:
 ${noteContent.slice(0, 3000)}
 
 Return ONLY valid JSON matching this structure:
 {
   "summary": "2-3 sentence overview of the lecture",
+  "difficulty": "Easy",
   "keyConcepts": ["Concept 1", "Concept 2", "Concept 3", "Concept 4"],
   "quizzes": [
     {
@@ -138,12 +141,26 @@ Return ONLY valid JSON matching this structure:
   try {
     const cleaned = res.text.replace(/```json/gi, "").replace(/```/g, "").trim();
     const parsed = JSON.parse(cleaned);
+    if (!parsed.difficulty || !['Easy', 'Medium', 'Hard'].includes(parsed.difficulty)) {
+      // Determine difficulty heuristically if missing
+      const wordCount = noteContent.split(/\s+/).length;
+      if (wordCount > 600 || /algorithm|consensus|fourier|quantum|differential|matrix|theorem/i.test(noteContent)) {
+        parsed.difficulty = 'Hard';
+      } else if (wordCount > 250) {
+        parsed.difficulty = 'Medium';
+      } else {
+        parsed.difficulty = 'Easy';
+      }
+    }
     return parsed;
   } catch (e) {
     console.error("Failed to parse quiz JSON:", e);
+    const wordCount = noteContent.split(/\s+/).length;
+    const diff: 'Easy' | 'Medium' | 'Hard' = wordCount > 500 ? 'Hard' : wordCount > 200 ? 'Medium' : 'Easy';
     return {
       summary: `Detailed study breakdown for ${noteTitle}. Focuses on fundamental principles, theoretical frameworks, and core technical methodologies.`,
       keyConcepts: ["Fundamental Concepts", "System Architecture", "Performance Optimization", "Evaluation Metrics"],
+      difficulty: diff,
       quizzes: [
         {
           id: "q1",

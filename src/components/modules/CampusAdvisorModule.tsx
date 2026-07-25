@@ -427,19 +427,6 @@ export const CampusAdvisorModule: React.FC<CampusAdvisorModuleProps> = ({
                 </div>
               ))}
             </div>
-
-            {/* AI Optimization Suggestions */}
-            <div className="p-4 rounded-xl bg-[#0B0D11] border border-[#F5C518]/30 space-y-2 text-xs">
-              <div className="font-bold text-[#F5C518] flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4" />
-                Gemma 4 ATS Optimization Tips
-              </div>
-              <ul className="space-y-1 text-[#9CA3AF] list-disc list-inside">
-                {cvData.aiSuggestions?.map((tip, i) => (
-                  <li key={i}>{tip}</li>
-                ))}
-              </ul>
-            </div>
           </div>
 
           {/* Live ATS Resume Preview Paper */}

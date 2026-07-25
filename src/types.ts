@@ -66,6 +66,7 @@ export interface UserProfile {
   cgpaSessions: number;
   buildingsVisitedCount?: number;
   directionsRequestedCount?: number;
+  navigatorSearches?: number;
   mapInteractionsCount?: number;
   cgpa: number;
   targetCgpa: number;
@@ -129,6 +130,7 @@ export interface Quiz {
   subject: string;
   questions: QuizQuestion[];
   pointsValue: number;
+  difficulty?: 'Easy' | 'Medium' | 'Hard';
   createdAt: string;
 }
 
@@ -139,9 +141,11 @@ export interface LectureNote {
   content: string;
   summary?: string;
   keyConcepts?: string[];
+  difficulty?: 'Easy' | 'Medium' | 'Hard';
   quizzes?: Quiz[];
   uploadedAt: string;
   fileSize?: string;
+  fileName?: string;
 }
 
 export interface QuizResult {
@@ -169,6 +173,7 @@ export interface ComplaintTicket {
   urgency: ComplaintUrgency;
   location: string;
   buildingId?: string;
+  imageEvidence?: string;
   reportedBy: string;
   reportedAt: string;
   status: TicketStatus;

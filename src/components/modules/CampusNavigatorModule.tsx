@@ -12,7 +12,12 @@ import {
   Bot,
   Info,
   ChevronRight,
-  ExternalLink
+  ExternalLink,
+  Bell,
+  User,
+  Send,
+  CheckCircle2,
+  X
 } from 'lucide-react';
 import { Building, NavigationRoute, UserProfile } from '../../types';
 import { CAMPUS_BUILDINGS } from '../../data/mockData';
@@ -29,6 +34,23 @@ export const CampusNavigatorModule: React.FC<CampusNavigatorModuleProps> = ({ us
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedBuilding, setSelectedBuilding] = useState<Building | null>(CAMPUS_BUILDINGS[0]);
+
+  // Student Identity & Location Self-Finder
+  const [studentRegNumber, setStudentRegNumber] = useState(user?.regNumber || 'U22CS1045');
+  const [myLocationBuilding, setMyLocationBuilding] = useState(CAMPUS_BUILDINGS[0].name);
+  const [isLocationPinned, setIsLocationPinned] = useState(false);
+
+  // Meet-Up Request State
+  const [targetRegNumber, setTargetRegNumber] = useState('U22CS1012');
+  const [meetupBuilding, setMeetupBuilding] = useState(CAMPUS_BUILDINGS[2].name);
+  const [meetupMessage, setMeetupMessage] = useState('Hey! Let\'s meet up for study group discussion.');
+  const [activeNotification, setActiveNotification] = useState<{
+    fromReg: string;
+    fromName: string;
+    location: string;
+    message: string;
+    timestamp: string;
+  } | null>(null);
 
   const handleSelectBuilding = async (bld: Building) => {
     setSelectedBuilding(bld);
@@ -136,7 +158,169 @@ Provide a direct, helpful 2-sentence guide naming the exact building and why it 
 
   return (
     <div id="campus-navigator-module" className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto text-white">
-      {/* Top Banner */}
+      {/* Notification Popup Modal for Meet-up Request */}
+      {activeNotification && (
+        <div className="fixed top-6 right-6 z-50 max-w-sm w-full p-4 rounded-2xl bg-[#141821] border-2 border-[#F5C518] shadow-2xl animate-in slide-in-from-top-6 space-y-3">
+          <div className="flex items-center justify-between border-b border-[#2A2E35] pb-2">
+            <div className="flex items-center gap-2 text-[#F5C518] font-bold text-xs">
+              <Bell className="w-4 h-4 animate-bounce" />
+              <span>Campus Meet-up Alert</span>
+            </div>
+            <button onClick={() => setActiveNotification(null)} className="text-[#9CA3AF] hover:text-white">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="text-xs space-y-1.5">
+            <div className="text-white font-bold">
+              Student <span className="text-[#F5C518] font-mono">{activeNotification.fromReg}</span> ({activeNotification.fromName})
+            </div>
+            <p className="text-[#9CA3AF]">Requested to meet you at <strong className="text-white">{activeNotification.location}</strong></p>
+            <div className="p-2.5 rounded-xl bg-[#0B0D11] border border-[#2A2E35] text-xs text-blue-300 italic">
+              "{activeNotification.message}"
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 pt-1">
+            <button
+              onClick={() => {
+                alert(`Accepted meet-up request at ${activeNotification.location}! Walking directions loaded.`);
+                setRouteDestination(activeNotification.location);
+                setActiveNotification(null);
+                handleCalculateRoute();
+              }}
+              className="flex-1 py-2 rounded-xl bg-[#F5C518] hover:bg-[#D4A017] text-[#0B0D11] font-bold text-xs flex items-center justify-center gap-1.5"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Accept & Route</span>
+            </button>
+            <button
+              onClick={() => setActiveNotification(null)}
+              className="px-3 py-2 rounded-xl bg-[#2A2E35] text-[#9CA3AF] hover:text-white text-xs font-semibold"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Student Self-Locator & Meet-Up Notification Generator Bar */}
+      <div className="p-5 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-4">
+        <div className="flex items-center justify-between border-b border-[#2A2E35] pb-3">
+          <div className="flex items-center gap-2">
+            <User className="w-4 h-4 text-[#F5C518]" />
+            <h3 className="text-sm font-bold text-white">Student Self-Locator & Campus Meet-up</h3>
+          </div>
+          <span className="text-[11px] font-mono text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
+            Reg Number Identity Active
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          {/* My Identity & Current Location Pin */}
+          <div className="p-4 rounded-xl bg-[#0B0D11] border border-[#2A2E35] space-y-3">
+            <h4 className="text-xs font-bold text-[#F5C518] flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5" /> Pin My Current Location
+            </h4>
+
+            <div>
+              <label className="block text-[#9CA3AF] mb-1 font-semibold">My Registration Number</label>
+              <input
+                type="text"
+                value={studentRegNumber}
+                onChange={(e) => setStudentRegNumber(e.target.value)}
+                placeholder="e.g. U22CS1045"
+                className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-mono font-bold focus:outline-none focus:border-[#F5C518]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[#9CA3AF] mb-1 font-semibold">My Current Campus Location</label>
+              <select
+                value={myLocationBuilding}
+                onChange={(e) => setMyLocationBuilding(e.target.value)}
+                className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-semibold focus:outline-none"
+              >
+                {buildings.map(b => (
+                  <option key={b.id} value={b.name}>[{b.category}] {b.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              onClick={() => {
+                setIsLocationPinned(true);
+                setRouteOrigin(myLocationBuilding);
+                alert(`Location pinned! Student ${studentRegNumber} is now broadcasted at ${myLocationBuilding}.`);
+              }}
+              className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-500/20"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>{isLocationPinned ? '✓ Location Pinned on Campus Map' : 'Pin My Location on Map'}</span>
+            </button>
+          </div>
+
+          {/* Send Meet-Up Notification Popup Request */}
+          <div className="p-4 rounded-xl bg-[#0B0D11] border border-blue-500/30 space-y-3">
+            <h4 className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
+              <Send className="w-3.5 h-3.5" /> Send Meet-up Notification Popup
+            </h4>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[#9CA3AF] mb-1 font-semibold">Target Student Reg No</label>
+                <input
+                  type="text"
+                  value={targetRegNumber}
+                  onChange={(e) => setTargetRegNumber(e.target.value)}
+                  placeholder="e.g. U22CS1012"
+                  className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-mono focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[#9CA3AF] mb-1 font-semibold">Meet-up Facility</label>
+                <select
+                  value={meetupBuilding}
+                  onChange={(e) => setMeetupBuilding(e.target.value)}
+                  className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-semibold focus:outline-none"
+                >
+                  {buildings.map(b => (
+                    <option key={b.id} value={b.name}>{b.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[#9CA3AF] mb-1 font-semibold">Meet-Up Message</label>
+              <input
+                type="text"
+                value={meetupMessage}
+                onChange={(e) => setMeetupMessage(e.target.value)}
+                placeholder="e.g. Meet me for study group"
+                className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white focus:outline-none"
+              />
+            </div>
+
+            <button
+              onClick={() => {
+                setActiveNotification({
+                  fromReg: studentRegNumber,
+                  fromName: user?.name || 'Alex Vance',
+                  location: meetupBuilding,
+                  message: meetupMessage,
+                  timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                });
+              }}
+              className="w-full py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-blue-500/20"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              <span>Trigger Meet-up Popup Notification</span>
+            </button>
+          </div>
+        </div>
+      </div>
       <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-5 rounded-2xl bg-[#141821] border border-[#2A2E35]">
         <div className="flex items-center gap-3.5">
           <div className="p-3 rounded-xl bg-blue-500/15 text-blue-400 border border-blue-500/30">
@@ -187,100 +371,50 @@ Provide a direct, helpful 2-sentence guide naming the exact building and why it 
         )}
       </div>
 
-      {/* Main Grid: Interactive Map + Building Directory */}
+      {/* Main Grid: Walking Route Directions + Building Directory */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Interactive Campus Map Stage (2 Cols) */}
+        {/* Walking Route Directions & ABU Facility Explorer (2 Cols) */}
         <div className="lg:col-span-2 space-y-4">
           <div className="p-5 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-4">
             <div className="flex items-center justify-between border-b border-[#2A2E35] pb-3">
               <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Compass className="w-4 h-4 text-[#F5C518]" />
-                University Campus Map Stage
+                <Footprints className="w-4 h-4 text-[#F5C518]" />
+                ABU Zaria Walking Route Directions
               </h3>
-              <span className="text-[11px] font-mono text-[#9CA3AF]">Coordinates: 51.5074° N, 0.1278° W</span>
-            </div>
-
-            {/* Visual Hotspot Campus Map Display */}
-            <div className="relative w-full h-[380px] bg-[#0B0D11] rounded-2xl border border-[#2A2E35] overflow-hidden p-4 flex flex-col justify-between">
-              {/* Map Grid Pattern Background */}
-              <div className="absolute inset-0 bg-[radial-gradient(#2A2E35_1px,transparent_1px)] [background-size:16px_16px] opacity-40 pointer-events-none" />
-
-              {/* Campus Pathways (SVG overlay) */}
-              <svg className="absolute inset-0 w-full h-full pointer-events-none stroke-[#2A2E35] stroke-2 fill-none">
-                <path d="M 50 100 Q 200 150 400 120 T 700 200" strokeDasharray="4 4" />
-                <path d="M 200 50 L 200 320" />
-                <path d="M 100 250 L 600 250" />
-              </svg>
-
-              {/* Building Pin Hotspots */}
-              <div className="relative z-10 grid grid-cols-3 gap-4 h-full items-center">
-                {buildings.map((bld, idx) => {
-                  const isSelected = selectedBuilding?.id === bld.id;
-                  return (
-                    <button
-                      key={bld.id}
-                      onClick={() => setSelectedBuilding(bld)}
-                      className={`p-3 rounded-2xl border text-left transition-all relative group ${
-                        isSelected
-                          ? 'bg-[#141821] border-[#F5C518] shadow-lg shadow-[#F5C518]/20 scale-105'
-                          : 'bg-[#141821]/80 border-[#2A2E35] hover:border-blue-400'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-mono font-bold bg-[#F5C518]/20 text-[#F5C518] px-1.5 py-0.2 rounded">
-                          {bld.code}
-                        </span>
-                        <span className={`text-[9px] px-1.5 rounded-full border ${getOccupancyBadge(bld.occupancyStatus)}`}>
-                          {bld.occupancyStatus}
-                        </span>
-                      </div>
-
-                      <div className="text-xs font-bold text-white group-hover:text-[#F5C518] transition-colors truncate">
-                        {bld.name}
-                      </div>
-                      <div className="text-[10px] text-[#9CA3AF] truncate mt-0.5">{bld.category}</div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Map Footer Control */}
-              <div className="relative z-10 pt-2 border-t border-[#2A2E35] flex items-center justify-between text-[11px] text-[#9CA3AF]">
-                <span>Click building hotspot to inspect facilities & departments</span>
-                <span className="text-[#F5C518] font-bold">● Live GPS Calibration Active</span>
-              </div>
+              <span className="text-[11px] font-mono text-[#F5C518] font-bold">
+                ABU Samaru & Kongo Campus Facilities ({buildings.length})
+              </span>
             </div>
 
             {/* Walking Directions Route Planner */}
-            <div className="p-4 rounded-xl bg-[#0B0D11] border border-[#2A2E35] space-y-3">
-              <h4 className="text-xs font-bold text-[#F5C518] uppercase tracking-wider flex items-center gap-1.5">
-                <Footprints className="w-4 h-4" />
-                Walking Route Directions
-              </h4>
-
+            <div className="p-4 rounded-xl bg-[#0B0D11] border border-[#2A2E35] space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block text-[#9CA3AF] mb-1 font-semibold">Origin Building</label>
+                  <label className="block text-[#9CA3AF] mb-1 font-semibold flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-emerald-400" /> Origin Facility (Hostel / Dept)
+                  </label>
                   <select
                     value={routeOrigin}
                     onChange={(e) => setRouteOrigin(e.target.value)}
-                    className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500 font-semibold"
                   >
                     {buildings.map(b => (
-                      <option key={b.id} value={b.name}>{b.name}</option>
+                      <option key={b.id} value={b.name}>[{b.category}] {b.name}</option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-[#9CA3AF] mb-1 font-semibold">Destination Building</label>
+                  <label className="block text-[#9CA3AF] mb-1 font-semibold flex items-center gap-1">
+                    <Navigation className="w-3.5 h-3.5 text-blue-400" /> Destination Facility
+                  </label>
                   <select
                     value={routeDestination}
                     onChange={(e) => setRouteDestination(e.target.value)}
-                    className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-blue-500"
+                    className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500 font-semibold"
                   >
                     {buildings.map(b => (
-                      <option key={b.id} value={b.name}>{b.name}</option>
+                      <option key={b.id} value={b.name}>[{b.category}] {b.name}</option>
                     ))}
                   </select>
                 </div>
@@ -288,28 +422,68 @@ Provide a direct, helpful 2-sentence guide naming the exact building and why it 
 
               <button
                 onClick={handleCalculateRoute}
-                className="w-full py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all"
+                className="w-full py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-blue-500/20"
               >
                 <Navigation className="w-4 h-4" />
-                Calculate Walking Route
+                Calculate ABU Campus Walking Directions
               </button>
 
               {calculatedRoute && (
-                <div className="p-3 rounded-xl bg-[#141821] border border-blue-500/30 text-xs space-y-2">
-                  <div className="flex items-center justify-between text-blue-300 font-bold border-b border-[#2A2E35] pb-2">
-                    <span>{calculatedRoute.walkingMinutes} min walk ({calculatedRoute.distanceMeters}m)</span>
-                    <span className="font-mono text-emerald-400">Paved Pedestrian Path</span>
+                <div className="p-4 rounded-xl bg-[#141821] border border-blue-500/30 text-xs space-y-3">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-blue-300 font-bold border-b border-[#2A2E35] pb-2">
+                    <span className="text-sm text-white">{calculatedRoute.from} ➔ {calculatedRoute.to}</span>
+                    <span className="font-mono text-emerald-400 text-xs">
+                      {calculatedRoute.walkingMinutes} min walk ({calculatedRoute.distanceMeters} meters)
+                    </span>
                   </div>
-                  <div className="space-y-1 text-[#9CA3AF] text-[11px]">
+                  <div className="space-y-2 text-[#9CA3AF] text-xs">
                     {calculatedRoute.steps.map((step, idx) => (
-                      <div key={idx} className="flex items-start gap-2">
-                        <span className="font-bold text-[#F5C518] shrink-0">{idx + 1}.</span>
-                        <span>{step}</span>
+                      <div key={idx} className="flex items-start gap-2.5">
+                        <span className="font-bold text-[#F5C518] bg-[#0B0D11] border border-[#2A2E35] w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 mt-0.5">
+                          {idx + 1}
+                        </span>
+                        <span className="leading-relaxed text-white">{step}</span>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Quick Facility Grid Selectors */}
+            <div className="space-y-2 pt-2">
+              <h4 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
+                All ABU Hostels, Departments & Libraries Directory
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
+                {filteredBuildings.map((bld) => {
+                  const isSelected = selectedBuilding?.id === bld.id;
+                  return (
+                    <div
+                      key={bld.id}
+                      onClick={() => handleSelectBuilding(bld)}
+                      className={`p-3 rounded-xl border cursor-pointer transition-all ${
+                        isSelected
+                          ? 'bg-[#0B0D11] border-[#F5C518] shadow-md shadow-[#F5C518]/10'
+                          : 'bg-[#0B0D11]/60 border-[#2A2E35] hover:bg-[#0B0D11]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] bg-[#F5C518]/20 text-[#F5C518] font-mono px-1.5 py-0.2 rounded font-bold">
+                          {bld.code}
+                        </span>
+                        <span className={`text-[9px] px-1.5 py-0.2 rounded-full border ${getOccupancyBadge(bld.occupancyStatus)}`}>
+                          {bld.category}
+                        </span>
+                      </div>
+                      <div className="text-xs font-bold text-white line-clamp-1">{bld.name}</div>
+                      <div className="text-[10px] text-[#9CA3AF] line-clamp-1 mt-0.5">
+                        {bld.departments.join(', ')}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
@@ -368,6 +542,17 @@ Provide a direct, helpful 2-sentence guide naming the exact building and why it 
                   ))}
                 </div>
               </div>
+
+              {/* Redirection link to open Google Maps */}
+              <a
+                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedBuilding.name}, Ahmadu Bello University, Zaria, Nigeria`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-2.5 rounded-xl bg-[#2A2E35] hover:bg-[#343A42] text-[#F5C518] font-bold text-xs flex items-center justify-center gap-2 transition-all border border-[#F5C518]/30 shadow-md"
+              >
+                <ExternalLink className="w-4 h-4" />
+                <span>Open Location in Google Maps</span>
+              </a>
             </div>
           )}
 

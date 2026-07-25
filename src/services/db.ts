@@ -684,7 +684,7 @@ export async function resetAllStudentsCgpa(adminName: string = 'Administrator'):
   }
 }
 
-export async function resetCampusLeaderboard(): Promise<void> {
+export async function resetCampusLeaderboard(adminName: string = 'Administrator'): Promise<void> {
   const db = await getDB();
   const users = await db.getAll('users');
   for (const u of users) {
@@ -820,62 +820,6 @@ export async function awardStudentBadge(
     await addSystemLog('BADGE_AWARDED', `Badge "${badgeName}" awarded to ${updated.name} by ${adminName}`, adminName);
   }
   return updated;
-}
-
-export async function resetStudentAllStats(userId: string, adminName: string = 'Administrator'): Promise<UserProfile | null> {
-  const db = await getDB();
-  const user = await db.get('users', userId);
-  if (!user) return null;
-
-  user.points = 0;
-  user.streakDays = 0;
-  user.experience = 0;
-  user.level = 1;
-  user.quizzesCompleted = 0;
-  user.quizzesAttempted = 0;
-  user.quizCorrectAnswers = 0;
-  user.quizWrongAnswers = 0;
-  user.highestQuizScore = 0;
-  user.lowestQuizScore = 0;
-  user.quizAccuracy = 0;
-  user.totalUploads = 0;
-  user.pdfStudiedCount = 0;
-  user.studySessionsCount = 0;
-  user.aiStudySessionsCount = 0;
-  user.complaintsFiled = 0;
-  user.complaintsResolved = 0;
-  user.complaintsPending = 0;
-  user.careerDocsGenerated = 0;
-  user.coverLettersGenerated = 0;
-  user.roadmapsViewed = 0;
-  user.therapySessionsCount = 0;
-  user.cgpaSessions = 0;
-  user.buildingsVisitedCount = 0;
-  user.directionsRequestedCount = 0;
-  user.mapInteractionsCount = 0;
-  user.cgpa = 0.00;
-  user.targetCgpa = 0.00;
-  user.completedSemesters = 0;
-  user.completedCoursesCount = 0;
-  user.totalCreditUnits = 0;
-  user.totalGradePoints = 0;
-  user.completedCredits = 0;
-  user.remainingCredits = 120;
-  user.cgpaHistory = [];
-  user.academicProgress = [];
-  user.unlockedBadges = [];
-  user.rank = 'Beginner';
-
-  await db.put('users', user);
-  const currentUser = await db.get('userProfile', 'current');
-  if (currentUser && currentUser.id === userId) {
-    await db.put('userProfile', user, 'current');
-  }
-
-  await addSystemLog('STUDENT_STATS_RESET', `All progress statistics reset for ${user.name} (${user.regNumber}) by ${adminName}`, adminName);
-  await recordUserActivity(userId, 'Progress Reset', `All activity progress statistics reset by ${adminName}`);
-
-  return user;
 }
 
 // Automatic Progress Tracking Helper

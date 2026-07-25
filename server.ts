@@ -36,9 +36,11 @@ function getGeminiClient(): GoogleGenAI | null {
   return aiClient;
 }
 
-// Check Ollama status on endpoint http://localhost:11434
+// Check Ollama / Python Local Gemma status
 app.get("/api/ollama/health", async (req, res) => {
   const ollamaUrl = (req.query.url as string) || "http://localhost:11434";
+  
+  // 1. Check configured Ollama URL
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 2000);
@@ -46,10 +48,28 @@ app.get("/api/ollama/health", async (req, res) => {
     clearTimeout(timeout);
     if (response.ok) {
       const data = await response.json();
-      return res.json({ online: true, models: data.models || [], provider: "Ollama" });
+      return res.json({ online: true, models: data.models || [], provider: "Ollama (Gemma 4)" });
     }
   } catch (err) {
-    // Ollama not responding on local machine, check Gemini or report offline
+    // Continue
+  }
+
+  // 2. Check Python Gemma Local Server at http://localhost:8000
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2000);
+    const pyRes = await fetch("http://localhost:8000/api/health", { signal: controller.signal });
+    clearTimeout(timeout);
+    if (pyRes.ok) {
+      const pyData = await pyRes.json();
+      return res.json({
+        online: true,
+        models: pyData.models || [{ name: pyData.model_loaded || "gemma4" }],
+        provider: pyData.provider || "Python Gemma 4 Local Server"
+      });
+    }
+  } catch (err) {
+    // Continue
   }
 
   const gemini = getGeminiClient();
@@ -60,7 +80,7 @@ app.get("/api/ollama/health", async (req, res) => {
   return res.json({ online: true, models: [{ name: "gemma-4-offline-simulated" }], provider: "Gemma 4 Local Engine" });
 });
 
-// Generic AI Request Endpoint supporting Ollama, Gemini, and Local Fallback
+// Generic AI Request Endpoint supporting Python Gemma Server, Ollama, Gemini, and Local Fallback
 app.post("/api/ai/generate", async (req, res) => {
   const { prompt, systemInstruction, ollamaUrl = "http://localhost:11434", model = "gemma4", jsonMode = false } = req.body;
 
@@ -68,7 +88,32 @@ app.post("/api/ai/generate", async (req, res) => {
     return res.status(400).json({ error: "Prompt is required" });
   }
 
-  // 1. Try Ollama local server
+  // 1. Try Python Gemma 4 Local Server on http://localhost:8000 first
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    const pyRes = await fetch("http://localhost:8000/api/generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        prompt,
+        systemInstruction,
+        jsonMode,
+        model
+      }),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+
+    if (pyRes.ok) {
+      const data = await pyRes.json();
+      return res.json({ text: data.text || data.response, source: data.source || "Python Gemma 4 Local Server" });
+    }
+  } catch (e) {
+    // Python Gemma server not active on port 8000
+  }
+
+  // 2. Try Ollama local server
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
