@@ -1,9 +1,13 @@
 import { KnowledgeDocument } from '../types';
 
+export const ABU_UNIVERSITY_ID = 'univ-abu-zaria';
+
 export const INITIAL_ABU_KNOWLEDGE: KnowledgeDocument[] = [
   {
     id: 'abu-doc-001',
-    title: 'ABU Student Handbook & General Academic Regulations (2024/2025 Edition)',
+    universityId: ABU_UNIVERSITY_ID,
+    institution: 'Ahmadu Bello University, Zaria',
+    title: 'ABU Student Handbook & General Academic Regulations',
     category: 'Student Handbook',
     fileType: 'PDF',
     content: `AHMADU BELLO UNIVERSITY, ZARIA - OFFICE OF THE REGISTRAR
@@ -26,42 +30,56 @@ ACADEMIC REGULATIONS AND STUDENT HANDBOOK SUMMARY
     summary: 'Official Ahmadu Bello University Academic Handbook covering credit loads (15-24), 75% exam attendance rules, CGPA probation threshold (1.50), withdrawal threshold (<1.00), and strict expulsion rules for exam malpractice.',
     keyTerms: ['student handbook', 'regulations', 'cgpa', 'probation', 'withdrawal', 'credit load', 'exam rules', 'expulsion', 'attendance'],
     source: 'ABU Senate Registry & Division of Student Affairs',
+    publishedAt: '2024-09-01T08:00:00.000Z',
+    lastVerifiedAt: '2026-01-10T09:00:00.000Z',
+    academicSession: '2025/2026',
+    reviewStatus: 'Verified',
+    version: 'v2.1',
     fileSize: '4.2 MB',
     uploadedAt: '2024-09-01T08:00:00.000Z',
-    updatedAt: '2024-10-15T10:30:00.000Z',
+    updatedAt: '2026-01-10T09:00:00.000Z',
     indexingStatus: 'Indexed',
     isPreset: true
   },
   {
     id: 'abu-doc-002',
-    title: 'ABU Senate Academic Calendar & Important Deadlines (2024/2025 Session)',
+    universityId: ABU_UNIVERSITY_ID,
+    institution: 'Ahmadu Bello University, Zaria',
+    title: 'ABU Senate Academic Calendar & Deadlines (2024/2025 Archive)',
     category: 'Academic Calendar',
     fileType: 'PDF',
-    content: `AHMADU BELLO UNIVERSITY, ZARIA - SENATE APPROVED ACADEMIC CALENDAR
+    content: `AHMADU BELLO UNIVERSITY, ZARIA - SENATE APPROVED ACADEMIC CALENDAR (2024/2025 ARCHIVE)
 
 FIRST SEMESTER:
 - Monday 14th October 2024: Portal opens for online course registration for all returning and fresh students.
 - Friday 1st November 2024: Registration deadline for First Semester. Late registration closes at midnight.
 - Monday 4th November 2024: Lectures commence across all faculties (Main Campus & Kongo Campus).
 - Tuesday 19th November 2024: 72nd Matriculation Ceremony for Freshmen at the Assembly Hall.
-- Monday 23rd December 2024 - Saturday 4th January 2025: End of Year Mid-Semester Recess.
 - Monday 10th February 2025 - Saturday 1st March 2025: First Semester Examinations.
 
 SECOND SEMESTER:
 - Monday 17th March 2025: Second Semester Lectures commence.
 - Monday 16th June 2025 - Saturday 5th July 2025: Second Semester Examinations.
-- Monday 1st July 2025: Commencement of SIWES Industrial Attachment for eligible 300L/400L students.`,
-    summary: 'Senate approved timeline for 2024/2025 academic session. Registration opened Oct 14, late reg deadline Nov 1, First semester exams Feb 10 - Mar 1, Second semester exams Jun 16 - Jul 5, SIWES starts Jul 1.',
+- Monday 1st July 2025: Commencement of SIWES Industrial Attachment for eligible 300L/400L students.
+Note: Verify the latest current-session Senate calendar update from the Registrar.`,
+    summary: 'Archived 2024/2025 academic session calendar. Marked Outdated until the current academic session calendar is imported by university administration.',
     keyTerms: ['academic calendar', 'registration deadline', 'matriculation', 'examinations', 'siwes', 'recess', 'semesters', 'dates'],
     source: 'ABU Senate Secretariat',
+    publishedAt: '2024-10-01T09:00:00.000Z',
+    lastVerifiedAt: '2025-07-05T11:00:00.000Z',
+    academicSession: '2024/2025',
+    reviewStatus: 'Outdated',
+    version: 'v1.0',
     fileSize: '1.8 MB',
     uploadedAt: '2024-10-01T09:00:00.000Z',
-    updatedAt: '2024-10-14T11:00:00.000Z',
+    updatedAt: '2025-07-05T11:00:00.000Z',
     indexingStatus: 'Indexed',
     isPreset: true
   },
   {
     id: 'abu-doc-003',
+    universityId: ABU_UNIVERSITY_ID,
+    institution: 'Ahmadu Bello University, Zaria',
     title: 'Faculty of Engineering & Computing Building Directory & Course Outlines',
     category: 'Faculties',
     fileType: 'DOCX',
@@ -87,14 +105,21 @@ SECOND SEMESTER:
     summary: 'Directory of the Faculty of Engineering located on Main Campus opposite Kashim Ibrahim Library. Lists key departments, building locations, and core computer/engineering course codes (COSC 101, COSC 201, EEEG 301, COSC 401).',
     keyTerms: ['faculty of engineering', 'computer engineering', 'electrical engineering', 'mechanical engineering', 'courses', 'building location', 'cosc 101', 'samaru'],
     source: 'Deanery, Faculty of Engineering ABU Zaria',
+    publishedAt: '2024-08-20T14:00:00.000Z',
+    lastVerifiedAt: '2026-01-12T10:00:00.000Z',
+    academicSession: '2025/2026',
+    reviewStatus: 'Verified',
+    version: 'v1.4',
     fileSize: '2.5 MB',
     uploadedAt: '2024-08-20T14:00:00.000Z',
-    updatedAt: '2024-09-10T16:00:00.000Z',
+    updatedAt: '2026-01-12T10:00:00.000Z',
     indexingStatus: 'Indexed',
     isPreset: true
   },
   {
     id: 'abu-doc-004',
+    universityId: ABU_UNIVERSITY_ID,
+    institution: 'Ahmadu Bello University, Zaria',
     title: 'BSc Computer Science Curriculum, Departmental Guide & SIWES Regulations',
     category: 'Courses',
     fileType: 'PDF',
@@ -108,30 +133,32 @@ The Department of Computer Science offers a 4-Year B.Sc Degree in Computer Scien
 - Step 1: Request an official ITF Placement Request Letter from the Departmental SIWES Coordinator at room 204, Computer Science Department.
 - Step 2: Submit the letter to your target host organization (e.g. NITDA, Galaxy Backbone, Banks, Tech Hubs).
 - Step 3: Once accepted, return the signed Acceptance Slip to the ABU SIWES Central Unit near Senate Building.
-- Step 4: Fill the ITF Logbook weekly. Supervisors will conduct unannounced physical/virtual visits.
-
-3. DEPARTMENTAL CONTACTS:
-- Head of Department (HOD): Prof. M. A. Ahmed
-- Departmental Exam Officer: Dr. S. I. Oyeleke
-- General Departmental Office: Room 101, Computer Science Complex.`,
-    summary: 'Complete guide for BSc Computer Science at ABU Zaria. Contains full step-by-step SIWES application process for 300L students (ITF letters, host organization acceptance, logbooks), HOD contacts, and departmental exam officers.',
-    keyTerms: ['computer science', 'siwes', 'itf', 'industrial training', 'application process', 'hod', 'department', 'courses', 'logbook'],
+- Step 4: Fill the ITF Logbook weekly. Supervisors will conduct unannounced physical/virtual visits.`,
+    summary: 'Complete guide for BSc Computer Science at ABU Zaria. Contains full step-by-step SIWES application process for 300L students (ITF letters, host organization acceptance, logbooks).',
+    keyTerms: ['computer science', 'siwes', 'itf', 'industrial training', 'application process', 'department', 'courses', 'logbook'],
     source: 'Department of Computer Science, ABU Zaria',
+    publishedAt: '2024-08-15T10:00:00.000Z',
+    lastVerifiedAt: '2026-01-12T10:00:00.000Z',
+    academicSession: '2025/2026',
+    reviewStatus: 'Verified',
+    version: 'v1.3',
     fileSize: '3.1 MB',
     uploadedAt: '2024-08-15T10:00:00.000Z',
-    updatedAt: '2024-09-05T12:00:00.000Z',
+    updatedAt: '2026-01-12T10:00:00.000Z',
     indexingStatus: 'Indexed',
     isPreset: true
   },
   {
     id: 'abu-doc-005',
+    universityId: ABU_UNIVERSITY_ID,
+    institution: 'Ahmadu Bello University, Zaria',
     title: 'ABU Main Campus Map, Senate Building & ICT Centre Navigational Guide',
     category: 'Campus Maps',
-    fileType: 'IMAGE',
+    fileType: 'TEXT',
     content: `AHMADU BELLO UNIVERSITY SAMARU MAIN CAMPUS MAP & LANDMARK GUIDE
 
 1. SENATE BUILDING (CENTRAL ADMINISTRATION):
-- Coordinates/Location: Located at the central administrative rotunda of Samaru Main Campus, directly facing the Main Gate avenue.
+- Location: Central administrative rotunda of Samaru Main Campus, directly facing the Main Gate avenue.
 - Services: Vice-Chancellor's Office, Registrar's Office, Bursary & School Fees Verification, Admissions & Records Office, Transcripts Desk.
 
 2. ICT CENTRE & CBT COMPLEX (IYA ABUBAKAR COMPUTER CENTRE):
@@ -139,62 +166,83 @@ The Department of Computer Science offers a 4-Year B.Sc Degree in Computer Scien
 - Facilities: 1000+ seat CBT e-Testing Centre, University Fiber-Optic Network Operations Centre (NOC), Student Portal Helpdesk.
 
 3. KASHIM IBRAHIM LIBRARY (KIL):
-- Main University Library located at the central quadrangle. Operates 24/7 during examination periods.
+- Main University Library located at the central quadrangle. Extended study hours during examination periods.
 - Offers digital e-Library access, thesis repository, and quiet study carrels.`,
-    summary: 'Geographical landmark map and guide for ABU Samaru Main Campus. Senate Building handles VC/Registrar/Transcripts, ICT Centre handles e-Exams/Portal, Kashim Ibrahim Library (KIL) provides 24/7 study access.',
+    summary: 'Geographical landmark guide for ABU Samaru Main Campus. Senate Building handles VC/Registrar/Transcripts, ICT Centre handles e-Exams/Portal, Kashim Ibrahim Library (KIL) provides central study access.',
     keyTerms: ['senate building', 'ict centre', 'kashim ibrahim library', 'kil', 'cbt centre', 'main campus', 'map', 'landmarks', 'location'],
     source: 'ABU Directorate of Physical Planning & Municipal Services',
+    publishedAt: '2024-07-10T11:00:00.000Z',
+    lastVerifiedAt: '2026-01-10T12:00:00.000Z',
+    academicSession: '2025/2026',
+    reviewStatus: 'Verified',
+    version: 'v2.0',
     fileSize: '5.6 MB',
     uploadedAt: '2024-07-10T11:00:00.000Z',
-    updatedAt: '2024-08-01T15:00:00.000Z',
+    updatedAt: '2026-01-10T12:00:00.000Z',
     indexingStatus: 'Indexed',
     isPreset: true
   },
   {
     id: 'abu-doc-006',
+    universityId: ABU_UNIVERSITY_ID,
+    institution: 'Ahmadu Bello University, Zaria',
     title: 'ABU Hostel Allocations, Facilities & Residential Code of Conduct',
     category: 'Hostel Information',
     fileType: 'PDF',
     content: `DIVISION OF STUDENT AFFAIRS - RESIDENTIAL HOSTEL CODE & REGULATIONS
 
 1. HOSTEL DIRECTORY:
-- Male Halls: Suleiman Hall, Danfodio Hall, Ribadu Hall, Alexander Hall.
-- Female Halls: Amina Hall, Isa Kaita Hall, Suleiman Female Block.
+- Female Halls: Amina Hall, Suleiman Hall (updated female undergraduate residence), Isa Kaita Hall.
+- Male Halls: Danfodio Hall, Alexander Hall.
+- Postgraduate Residence: Ribadu Hall.
 
 2. CODE OF CONDUCT & RULES:
-- Allocation: Hostel spaces are strictly non-transferable. Selling or buying hostel bedspaces ("squatting for pay") results in immediate expulsion from the hostel and academic suspension for one session.
+- Allocation: Hostel spaces are strictly non-transferable. Selling or buying hostel bedspaces results in immediate expulsion from the hostel and disciplinary action.
 - Quiet Hours: Strictly enforced from 10:00 PM to 6:00 AM daily.
-- Electrical Appliances: Use of heavy electrical cookers, hotplates, and washing machines in rooms is strictly prohibited due to fire safety regulations. Designated cooking kitchenettes are available on every floor.
+- Electrical Appliances: Use of unauthorized heavy electrical cookers and hotplates in rooms is strictly prohibited due to fire safety regulations.
 - Sanitation: Weekly hostel environment inspection is conducted every Saturday morning by the Hall Wardens.`,
-    summary: 'Official residence policy for ABU Halls (Suleiman, Danfodio, Ribadu, Amina, Isa Kaita). Prohibits selling bedspaces, enforces quiet hours (10 PM - 6 AM), bans heavy hotplates in rooms, and mandates Saturday sanitation checks.',
+    summary: 'Updated residence policy for ABU Halls (Suleiman Hall as Female Hostel, Amina Hall, Danfodio Hall, Alexander Hall, Ribadu Hall). Prohibits selling bedspaces, enforces quiet hours (10 PM - 6 AM), and bans hazardous hotplates.',
     keyTerms: ['hostel regulations', 'suleiman hall', 'amina hall', 'danfodio hall', 'ribadu hall', 'bedspace', 'quiet hours', 'sanitation', 'accommodation'],
     source: 'ABU Student Affairs Division - Hostel Management',
+    publishedAt: '2025-02-01T13:00:00.000Z',
+    lastVerifiedAt: '2026-01-15T09:30:00.000Z',
+    academicSession: '2025/2026',
+    reviewStatus: 'Verified',
+    version: 'v2.2',
     fileSize: '2.1 MB',
-    uploadedAt: '2024-09-02T13:00:00.000Z',
-    updatedAt: '2024-09-20T09:30:00.000Z',
+    uploadedAt: '2025-02-01T13:00:00.000Z',
+    updatedAt: '2026-01-15T09:30:00.000Z',
     indexingStatus: 'Indexed',
     isPreset: true
   },
   {
     id: 'abu-doc-007',
-    title: 'ABU Campus Emergency Hotline Directory & Medical Centre Services',
+    universityId: ABU_UNIVERSITY_ID,
+    institution: 'Ahmadu Bello University, Zaria',
+    title: 'ABU Campus Emergency Contact Guidance & Medical Centre Services',
     category: 'Emergency Contacts',
     fileType: 'CSV',
-    content: `AHMADU BELLO UNIVERSITY EMERGENCY HOTLINES & SERVICES DIRECTORY
+    content: `AHMADU BELLO UNIVERSITY EMERGENCY SERVICES & CAMPUS HELP UNITS
+Note: Verify active local extension numbers at the Samaru Security Post or Student Affairs Desk.
 
-Service Unit | Location | Contact Number | Operating Hours
-ABU Security Task Force | Main Security Post, Samaru | +234-803-123-4567 | 24 Hours / 7 Days
-Sick Bay Medical Centre | Near Suleiman Hall | +234-802-987-6543 | 24 Hours / Emergency Ambulance
-Fire & Rescue Services | Works & Maintenance Depot | +234-803-555-0199 | 24 Hours Emergency Response
-Student Affairs Helpline | Senate Building Annex | +234-806-444-2211 | 8:00 AM - 4:00 PM (Mon-Fri)
-ICT Portal Support Desk | Iya Abubakar Computer Centre | +234-805-333-8899 | 8:00 AM - 6:00 PM (Mon-Sat)
-Counseling & Therapy Centre | Division of Student Affairs | +234-803-777-1122 | 9:00 AM - 5:00 PM (Mon-Fri)`,
-    summary: 'Official CSV emergency contacts directory for ABU Security Task Force (+234-803-123-4567), Sick Bay Medical Centre, Fire Unit, ICT Support, and Counseling Services.',
-    keyTerms: ['emergency contacts', 'security hotline', 'sick bay', 'medical centre', 'fire service', 'ict support', 'phone numbers', 'helpdesk'],
+Service Unit | Location | Operating Hours
+ABU Security Task Force | Main Security Post, Samaru | 24 Hours / 7 Days
+University Health Services (Sick Bay) | Samaru Main Campus near Hostel Corridor | 24 Hours / Emergency Ambulance
+Fire & Rescue Services | Works & Maintenance Depot | 24 Hours Emergency Response
+Student Affairs Helpline | Senate Building Annex | 8:00 AM - 4:00 PM (Mon-Fri)
+ICT Portal Support Desk | Iya Abubakar Computer Centre | 8:00 AM - 6:00 PM (Mon-Sat)
+Counseling & Therapy Centre | Division of Student Affairs | 9:00 AM - 5:00 PM (Mon-Fri)`,
+    summary: 'Campus emergency response units and operating hours for ABU Security, Sick Bay Medical Centre, Fire & Rescue, ICT Helpdesk, and Student Counseling.',
+    keyTerms: ['emergency contacts', 'security', 'sick bay', 'medical centre', 'fire service', 'ict support', 'helpdesk'],
     source: 'ABU Security & Health Services Directorate',
+    publishedAt: '2024-08-01T08:00:00.000Z',
+    lastVerifiedAt: '2025-11-01T14:00:00.000Z',
+    academicSession: '2025/2026',
+    reviewStatus: 'Needs Review',
+    version: 'v1.2',
     fileSize: '450 KB',
     uploadedAt: '2024-08-01T08:00:00.000Z',
-    updatedAt: '2024-10-01T14:00:00.000Z',
+    updatedAt: '2025-11-01T14:00:00.000Z',
     indexingStatus: 'Indexed',
     isPreset: true
   }

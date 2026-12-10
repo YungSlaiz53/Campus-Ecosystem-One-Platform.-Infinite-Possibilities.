@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Offline — Campus Ecosystem</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #0B0D11;
+        color: #FFFFFF;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .card {
+        max-width: 440px;
+        background: #141821;
+        border: 1px solid #2A2E35;
+        border-radius: 20px;
+        padding: 32px;
+        text-align: center;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 999px;
+        background: rgba(245, 197, 24, 0.14);
+        color: #F5C518;
+        font-size: 12px;
+        font-weight: 700;
+        margin-bottom: 16px;
+      }
+      h1 { margin: 0 0 10px; font-size: 22px; }
+      p { margin: 0 0 24px; font-size: 14px; color: #9CA3AF; line-height: 1.5; }
+      a {
+        display: inline-block;
+        padding: 12px 20px;
+        border-radius: 12px;
+        background: #F5C518;
+        color: #0B0D11;
+        font-weight: 700;
+        font-size: 14px;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="badge">OFFLINE MODE</div>
+      <h1>You are currently offline</h1>
+      <p>Your locally cached lecture notes, campus directory, and IndexedDB study data remain available when you reopen the cached app shell.</p>
+      <a href="/">Reload Campus Ecosystem</a>
+    </div>
+  </body>
+</html>

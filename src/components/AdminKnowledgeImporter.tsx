@@ -12,25 +12,26 @@ import {
   Plus,
   Layers,
   HardDrive,
-  Download,
-  AlertCircle,
-  File,
-  FileSpreadsheet,
-  Image,
   Globe,
-  Settings,
   X,
-  BookOpen
+  BookOpen,
+  AlertTriangle,
 } from 'lucide-react';
-import { KnowledgeDocument, KnowledgeCategory } from '../types';
+import type { DocumentPageInput, KnowledgeDocument, KnowledgeCategory, KnowledgeReviewStatus, University } from '../types';
 import {
   getAllKnowledgeDocs,
   saveKnowledgeDoc,
   deleteKnowledgeDoc,
+  updateKnowledgeDocStatus,
   resetKnowledgeBaseToPreset,
-  addSystemLog
+  addSystemLog,
 } from '../services/db';
 import { processDocumentWithAi } from '../services/aiService';
+import { extractDocumentFromFile } from '../utils/documentExtractor';
+
+interface AdminKnowledgeImporterProps {
+  university?: University | null;
+}
 
 const CATEGORIES: KnowledgeCategory[] = [
   'Academic PDFs',
@@ -48,57 +49,73 @@ const CATEGORIES: KnowledgeCategory[] = [
   'Career Resources',
   'Emergency Contacts',
   'Campus Services',
-  'Staff Directory'
+  'Staff Directory',
 ];
 
-export const AdminKnowledgeImporter: React.FC = () => {
+export const AdminKnowledgeImporter: React.FC<AdminKnowledgeImporterProps> = ({ university }) => {
   const [docs, setDocs] = useState<KnowledgeDocument[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState('All');
   const [isProcessing, setIsProcessing] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   // Upload Form State
   const [showUploadModal, setShowUploadModal] = useState(false);
   const [docTitle, setDocTitle] = useState('');
   const [docCategory, setDocCategory] = useState<KnowledgeCategory>('Academic PDFs');
   const [docFileType, setDocFileType] = useState<'PDF' | 'DOCX' | 'XLSX' | 'CSV' | 'JSON' | 'IMAGE' | 'TEXT'>('PDF');
-  const [docSource, setDocSource] = useState('ABU Directorate / Admin Upload');
+  const [docSource, setDocSource] = useState(`${university?.abbreviation || 'University'} Directorate / Admin Upload`);
+  const [docInstitution, setDocInstitution] = useState(university?.name || 'Ahmadu Bello University, Zaria');
+  const [docSession, setDocSession] = useState('2025/2026');
+  const [docVersion, setDocVersion] = useState('1.0');
+  const [docReviewStatus, setDocReviewStatus] = useState<KnowledgeReviewStatus>('Verified');
+  const [docPublishedAt, setDocPublishedAt] = useState(new Date().toISOString().split('T')[0]);
+  const [docLastVerifiedAt, setDocLastVerifiedAt] = useState(new Date().toISOString().split('T')[0]);
   const [docContent, setDocContent] = useState('');
+  const [extractedPages, setExtractedPages] = useState<DocumentPageInput[]>([]);
+  const [extractedHash, setExtractedHash] = useState<string | undefined>(undefined);
+  const [extractionError, setExtractionError] = useState<string | null>(null);
+  const [isParsingFile, setIsParsingFile] = useState(false);
 
-  // Editing State
   const [editingDoc, setEditingDoc] = useState<KnowledgeDocument | null>(null);
 
   useEffect(() => {
     loadDocs();
-  }, []);
+  }, [university?.id]);
 
   const loadDocs = async () => {
-    const data = await getAllKnowledgeDocs();
+    const data = await getAllKnowledgeDocs(university?.id);
     setDocs(data);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setExtractionError(null);
+    setIsParsingFile(true);
     setDocTitle(file.name.replace(/\.[^/.]+$/, ''));
-    const extension = file.name.split('.').pop()?.toUpperCase() || '';
 
-    if (extension === 'PDF') setDocFileType('PDF');
-    else if (['DOC', 'DOCX'].includes(extension)) setDocFileType('DOCX');
-    else if (['XLS', 'XLSX'].includes(extension)) setDocFileType('XLSX');
-    else if (extension === 'CSV') setDocFileType('CSV');
-    else if (extension === 'JSON') setDocFileType('JSON');
-    else if (['PNG', 'JPG', 'JPEG', 'WEBP'].includes(extension)) setDocFileType('IMAGE');
-    else setDocFileType('TEXT');
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const text = event.target?.result as string || '';
-      setDocContent(text);
-    };
-    reader.readAsText(file);
+    try {
+      const extracted = await extractDocumentFromFile(file);
+      setDocFileType(extracted.fileType === 'TEXT' ? 'TEXT' : extracted.fileType);
+      setDocContent(extracted.text);
+      setExtractedPages(extracted.pages);
+      setExtractedHash(extracted.contentHash);
+      const warnSuffix = extracted.warnings.length > 0 ? ` (${extracted.warnings[0]})` : '';
+      setStatusMessage(
+        `Extracted ${extracted.wordCount} words across ${extracted.pageCount} page(s) from "${file.name}".${warnSuffix}`
+      );
+    } catch (err: any) {
+      const msg = err?.message || `Failed to extract text from "${file.name}".`;
+      setExtractionError(msg);
+      setDocContent('');
+      setExtractedPages([]);
+      setExtractedHash(undefined);
+    } finally {
+      setIsParsingFile(false);
+    }
   };
 
   const handleImportDocument = async (e: React.FormEvent) => {
@@ -109,14 +126,16 @@ export const AdminKnowledgeImporter: React.FC = () => {
     }
 
     setIsProcessing(true);
-    setStatusMessage('Gemma 4 AI is reading, summarizing, and indexing document...');
+    setStatusMessage('Indexing and extracting summary...');
 
     try {
-      // Process with local Gemma 4 AI engine
       const aiResult = await processDocumentWithAi(docTitle, docContent, docFileType);
+      const now = new Date().toISOString();
 
       const newDoc: KnowledgeDocument = {
-        id: editingDoc ? editingDoc.id : `abu-doc-${Date.now()}`,
+        id: editingDoc ? editingDoc.id : `kb-${Date.now()}`,
+        universityId: university?.id || editingDoc?.universityId || 'univ-abu-zaria',
+        institution: docInstitution.trim() || university?.name || 'University',
         title: docTitle.trim(),
         category: docCategory,
         fileType: docFileType,
@@ -124,43 +143,71 @@ export const AdminKnowledgeImporter: React.FC = () => {
         summary: aiResult.summary,
         keyTerms: aiResult.keyTerms,
         source: docSource.trim() || 'Admin Knowledge Importer',
+        publishedAt: docPublishedAt || now.split('T')[0],
+        lastVerifiedAt: docLastVerifiedAt || now.split('T')[0],
+        academicSession: docSession.trim() || 'Current Session',
+        reviewStatus: docReviewStatus,
+        version: docVersion.trim() || '1.0',
         fileSize: `${(docContent.length / 1024).toFixed(1)} KB`,
-        uploadedAt: editingDoc ? editingDoc.uploadedAt : new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        indexingStatus: 'Indexed'
+        uploadedAt: editingDoc ? editingDoc.uploadedAt : now,
+        updatedAt: now,
+        indexingStatus: 'Indexed',
+        contentHash: extractedHash,
+        pageCount: extractedPages.length || 1,
       };
 
-      await saveKnowledgeDoc(newDoc);
+      const saved = await saveKnowledgeDoc(newDoc, {
+        pages: extractedPages,
+        allowDuplicateUpdate: Boolean(editingDoc),
+      });
+
+      if (saved.duplicateDetected) {
+        setStatusMessage(
+          `Duplicate document detected: identical content already exists under "${saved.title}".`
+        );
+        setIsProcessing(false);
+        return;
+      }
+
       await addSystemLog(
         editingDoc ? 'KNOWLEDGE_DOC_UPDATED' : 'KNOWLEDGE_DOC_IMPORTED',
-        `Imported knowledge document: ${newDoc.title} (${newDoc.category})`
+        `Indexed "${saved.title}" (${saved.reviewStatus}, ${saved.academicSession}, ${saved.chunkCount || 1} chunks)`
       );
 
-      setStatusMessage(`Successfully indexed "${newDoc.title}" into local offline repository.`);
+      setStatusMessage(
+        `Successfully indexed "${saved.title}" (${saved.reviewStatus}, ${saved.chunkCount || 1} grounded chunks).`
+      );
       setShowUploadModal(false);
+      setExtractedPages([]);
+      setExtractedHash(undefined);
+      setExtractionError(null);
       resetForm();
       await loadDocs();
     } catch (err) {
       console.error('Import error:', err);
-      setStatusMessage('Error indexing document with Gemma 4.');
+      setStatusMessage('Error indexing document.');
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleDelete = async (id: string, title: string) => {
-    if (confirm(`Are you sure you want to delete "${title}" from the local knowledge base?`)) {
-      await deleteKnowledgeDoc(id);
-      await addSystemLog('KNOWLEDGE_DOC_DELETED', `Deleted knowledge document: ${title}`);
-      await loadDocs();
-      setStatusMessage(`Deleted "${title}" from repository.`);
-    }
+    await deleteKnowledgeDoc(id);
+    await addSystemLog('KNOWLEDGE_DOC_DELETED', `Deleted knowledge document: ${title}`);
+    setConfirmDeleteId(null);
+    await loadDocs();
+    setStatusMessage(`Deleted "${title}" from repository.`);
+  };
+
+  const handleStatusChange = async (doc: KnowledgeDocument, status: KnowledgeReviewStatus) => {
+    await updateKnowledgeDocStatus(doc.id, status);
+    await loadDocs();
+    setStatusMessage(`Marked "${doc.title}" as ${status}.`);
   };
 
   const handleReindexDoc = async (doc: KnowledgeDocument) => {
     setIsProcessing(true);
-    setStatusMessage(`Re-indexing "${doc.title}" with Gemma 4 AI...`);
-
+    setStatusMessage(`Re-indexing "${doc.title}"...`);
     try {
       const aiResult = await processDocumentWithAi(doc.title, doc.content, doc.fileType);
       const updatedDoc: KnowledgeDocument = {
@@ -169,15 +216,11 @@ export const AdminKnowledgeImporter: React.FC = () => {
         keyTerms: aiResult.keyTerms,
         category: aiResult.category || doc.category,
         updatedAt: new Date().toISOString(),
-        indexingStatus: 'Indexed'
+        indexingStatus: 'Indexed',
       };
-
       await saveKnowledgeDoc(updatedDoc);
-      await addSystemLog('KNOWLEDGE_DOC_REINDEXED', `Re-indexed document: ${doc.title}`);
       await loadDocs();
       setStatusMessage(`Successfully re-indexed "${doc.title}".`);
-    } catch (err) {
-      console.error('Re-index error:', err);
     } finally {
       setIsProcessing(false);
     }
@@ -185,15 +228,12 @@ export const AdminKnowledgeImporter: React.FC = () => {
 
   const handleSyncPublicABUSources = async () => {
     setIsProcessing(true);
-    setStatusMessage('Synchronizing with public ABU online directories & resetting preset knowledge datasets...');
-
+    setStatusMessage('Refreshing official preset knowledge records...');
     try {
       await resetKnowledgeBaseToPreset();
-      await addSystemLog('KNOWLEDGE_BASE_SYNCED', 'Reset knowledge base to fresh official ABU preset bundle.');
+      await addSystemLog('KNOWLEDGE_BASE_SYNCED', 'Refreshed official ABU preset bundle.');
       await loadDocs();
-      setStatusMessage('Knowledge Base successfully synchronized and indexed offline!');
-    } catch (err) {
-      console.error('Sync error:', err);
+      setStatusMessage('Knowledge Base preset records refreshed.');
     } finally {
       setIsProcessing(false);
     }
@@ -203,7 +243,13 @@ export const AdminKnowledgeImporter: React.FC = () => {
     setDocTitle('');
     setDocCategory('Academic PDFs');
     setDocFileType('PDF');
-    setDocSource('ABU Directorate / Admin Upload');
+    setDocSource(`${university?.abbreviation || 'University'} Directorate / Admin Upload`);
+    setDocInstitution(university?.name || 'Ahmadu Bello University, Zaria');
+    setDocSession('2025/2026');
+    setDocVersion('1.0');
+    setDocReviewStatus('Verified');
+    setDocPublishedAt(new Date().toISOString().split('T')[0]);
+    setDocLastVerifiedAt(new Date().toISOString().split('T')[0]);
     setDocContent('');
     setEditingDoc(null);
   };
@@ -214,60 +260,58 @@ export const AdminKnowledgeImporter: React.FC = () => {
     setDocCategory(doc.category);
     setDocFileType(doc.fileType);
     setDocSource(doc.source);
+    setDocInstitution(doc.institution);
+    setDocSession(doc.academicSession);
+    setDocVersion(doc.version);
+    setDocReviewStatus(doc.reviewStatus);
+    setDocPublishedAt(doc.publishedAt);
+    setDocLastVerifiedAt(doc.lastVerifiedAt);
     setDocContent(doc.content);
     setShowUploadModal(true);
   };
 
-  // Filtered documents
   const filteredDocs = docs.filter((d) => {
     const matchesCategory = selectedCategoryFilter === 'All' || d.category === selectedCategoryFilter;
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      d.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.summary.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      d.source.toLowerCase().includes(searchQuery.toLowerCase());
+      d.title.toLowerCase().includes(q) || d.summary.toLowerCase().includes(q) || d.source.toLowerCase().includes(q);
     return matchesCategory && matchesSearch;
   });
 
-  // Calculate storage usage
   const totalStorageKb = docs.reduce((acc, d) => acc + d.content.length / 1024, 0);
 
   return (
-    <div className="p-6 space-y-6 bg-[#0B0D11] min-h-screen text-white">
-      {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between p-6 bg-[#12161F] border border-[#2A3447] rounded-2xl gap-4">
+    <div className="space-y-6 text-white">
+      <div className="flex flex-col md:flex-row md:items-center justify-between p-6 bg-[#141821] border border-[#2A2E35] rounded-2xl gap-4">
         <div className="flex items-center space-x-4">
           <div className="p-3 bg-[#F5C518]/10 text-[#F5C518] rounded-xl border border-[#F5C518]/30">
-            <Database className="w-8 h-8" />
+            <Database className="w-7 h-7" />
           </div>
           <div>
-            <div className="flex items-center space-x-2">
-              <h1 className="text-2xl font-bold text-white">ABU Knowledge Base Importer</h1>
-              <span className="px-2.5 py-0.5 text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center space-x-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Local Gemma 4 AI</span>
-              </span>
-            </div>
-            <p className="text-sm text-gray-400 mt-1">
-              Import, index, and maintain the central offline knowledge base for Ahmadu Bello University.
+            <h2 className="text-xl font-bold text-white">
+              {university?.abbreviation || 'University'} Knowledge Base & Provenance Manager
+            </h2>
+            <p className="text-xs text-[#9CA3AF] mt-0.5">
+              Import and audit handbooks, calendars, policies & directories with session dates and verification statuses.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center space-x-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleSyncPublicABUSources}
             disabled={isProcessing}
-            className="px-4 py-2.5 bg-[#181E2A] hover:bg-[#2A3447] text-gray-200 border border-[#2A3447] rounded-xl text-xs font-semibold transition-all flex items-center space-x-2"
+            className="px-4 py-2 bg-[#0B0D11] hover:bg-[#1C2230] text-gray-200 border border-[#2A2E35] rounded-xl text-xs font-semibold flex items-center gap-2"
           >
             <Globe className="w-4 h-4 text-sky-400" />
-            <span>Sync Public ABU Sets</span>
+            <span>Reset Preset Records</span>
           </button>
           <button
             onClick={() => {
               resetForm();
               setShowUploadModal(true);
             }}
-            className="px-4 py-2.5 bg-[#F5C518] hover:bg-[#d9ae14] text-[#0B0D11] rounded-xl text-xs font-bold transition-all flex items-center space-x-2 shadow-lg shadow-[#F5C518]/10"
+            className="px-4 py-2 bg-[#F5C518] hover:bg-[#D4A017] text-[#0B0D11] rounded-xl text-xs font-bold flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             <span>Import Document</span>
@@ -275,81 +319,68 @@ export const AdminKnowledgeImporter: React.FC = () => {
         </div>
       </div>
 
-      {/* Notifications / Alerts */}
       {statusMessage && (
-        <div className="p-4 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-[#F5C518]/30 rounded-xl flex items-center justify-between text-xs text-[#F5C518]">
-          <div className="flex items-center space-x-2">
-            <Sparkles className="w-4 h-4 flex-shrink-0 animate-spin" />
-            <span>{statusMessage}</span>
-          </div>
+        <div className="p-3.5 bg-[#141821] border border-[#F5C518]/30 rounded-xl flex items-center justify-between text-xs text-[#F5C518]">
+          <span>{statusMessage}</span>
           <button onClick={() => setStatusMessage(null)} className="text-gray-400 hover:text-white">
             <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 bg-[#12161F] border border-[#2A3447] rounded-xl">
-          <div className="flex items-center justify-between text-gray-400 mb-2">
-            <span className="text-xs font-medium">Indexed Documents</span>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-4 bg-[#141821] border border-[#2A2E35] rounded-xl">
+          <div className="flex items-center justify-between text-[#9CA3AF] mb-1 text-xs">
+            <span>Indexed Docs</span>
             <FileText className="w-4 h-4 text-[#F5C518]" />
           </div>
-          <div className="text-2xl font-bold text-white">{docs.length}</div>
-          <div className="text-[11px] text-gray-500 mt-1">Available completely offline</div>
+          <div className="text-2xl font-bold">{docs.length}</div>
         </div>
-
-        <div className="p-5 bg-[#12161F] border border-[#2A3447] rounded-xl">
-          <div className="flex items-center justify-between text-gray-400 mb-2">
-            <span className="text-xs font-medium">Knowledge Categories</span>
-            <Layers className="w-4 h-4 text-emerald-400" />
+        <div className="p-4 bg-[#141821] border border-[#2A2E35] rounded-xl">
+          <div className="flex items-center justify-between text-[#9CA3AF] mb-1 text-xs">
+            <span>Verified Docs</span>
+            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-2xl font-bold text-white">{CATEGORIES.length}</div>
-          <div className="text-[11px] text-gray-500 mt-1">Structured taxonomy</div>
+          <div className="text-2xl font-bold text-emerald-400">
+            {docs.filter((d) => d.reviewStatus === 'Verified').length}
+          </div>
         </div>
-
-        <div className="p-5 bg-[#12161F] border border-[#2A3447] rounded-xl">
-          <div className="flex items-center justify-between text-gray-400 mb-2">
-            <span className="text-xs font-medium">Local Storage Size</span>
+        <div className="p-4 bg-[#141821] border border-[#2A2E35] rounded-xl">
+          <div className="flex items-center justify-between text-[#9CA3AF] mb-1 text-xs">
+            <span>Needs Review / Outdated</span>
+            <AlertTriangle className="w-4 h-4 text-amber-400" />
+          </div>
+          <div className="text-2xl font-bold text-amber-400">
+            {docs.filter((d) => d.reviewStatus !== 'Verified').length}
+          </div>
+        </div>
+        <div className="p-4 bg-[#141821] border border-[#2A2E35] rounded-xl">
+          <div className="flex items-center justify-between text-[#9CA3AF] mb-1 text-xs">
+            <span>Offline Repository</span>
             <HardDrive className="w-4 h-4 text-sky-400" />
           </div>
-          <div className="text-2xl font-bold text-white">{totalStorageKb.toFixed(1)} KB</div>
-          <div className="text-[11px] text-gray-500 mt-1">Stored in IndexedDB</div>
-        </div>
-
-        <div className="p-5 bg-[#12161F] border border-[#2A3447] rounded-xl">
-          <div className="flex items-center justify-between text-gray-400 mb-2">
-            <span className="text-xs font-medium">AI Index Engine</span>
-            <Sparkles className="w-4 h-4 text-purple-400" />
-          </div>
-          <div className="text-lg font-bold text-emerald-400">Gemma 4 Local</div>
-          <div className="text-[11px] text-gray-500 mt-1">Automatic indexing on import</div>
+          <div className="text-2xl font-bold">{totalStorageKb.toFixed(1)} KB</div>
         </div>
       </div>
 
-      {/* Main Content Area: Search + Category Filter + Documents Table */}
-      <div className="p-6 bg-[#12161F] border border-[#2A3447] rounded-2xl space-y-5">
-        {/* Search & Category Tabs */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#2A3447] pb-5">
+      <div className="p-5 bg-[#141821] border border-[#2A2E35] rounded-2xl space-y-4">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#2A2E35] pb-4">
           <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 absolute left-3.5 top-3 text-gray-400" />
+            <Search className="w-4 h-4 absolute left-3 top-2.5 text-gray-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search knowledge documents by title, source, or keywords..."
-              className="w-full bg-[#181E2A] text-white placeholder-gray-500 pl-10 pr-4 py-2.5 rounded-xl border border-[#2A3447] focus:outline-none focus:border-[#F5C518] text-xs"
+              placeholder="Search knowledge documents..."
+              className="w-full bg-[#0B0D11] text-white pl-9 pr-3 py-2 rounded-xl border border-[#2A2E35] text-xs"
             />
           </div>
 
-          <div className="flex items-center space-x-2 overflow-x-auto pb-1 max-w-full">
-            <span className="text-xs text-gray-400 font-medium whitespace-nowrap">Filter:</span>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             <button
               onClick={() => setSelectedCategoryFilter('All')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
-                selectedCategoryFilter === 'All'
-                  ? 'bg-[#F5C518] text-[#0B0D11]'
-                  : 'bg-[#181E2A] text-gray-400 hover:text-white border border-[#2A3447]'
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
+                selectedCategoryFilter === 'All' ? 'bg-[#F5C518] text-[#0B0D11] font-bold' : 'bg-[#0B0D11] text-[#9CA3AF]'
               }`}
             >
               All ({docs.length})
@@ -361,10 +392,8 @@ export const AdminKnowledgeImporter: React.FC = () => {
                 <button
                   key={cat}
                   onClick={() => setSelectedCategoryFilter(cat)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                    selectedCategoryFilter === cat
-                      ? 'bg-[#F5C518] text-[#0B0D11]'
-                      : 'bg-[#181E2A] text-gray-400 hover:text-white border border-[#2A3447]'
+                  className={`px-3 py-1.5 rounded-lg text-xs whitespace-nowrap ${
+                    selectedCategoryFilter === cat ? 'bg-[#F5C518] text-[#0B0D11] font-bold' : 'bg-[#0B0D11] text-[#9CA3AF]'
                   }`}
                 >
                   {cat} ({count})
@@ -374,232 +403,185 @@ export const AdminKnowledgeImporter: React.FC = () => {
           </div>
         </div>
 
-        {/* Documents List */}
         <div className="space-y-3">
           {filteredDocs.length === 0 ? (
-            <div className="p-8 text-center text-gray-400 bg-[#181E2A]/50 border border-[#2A3447] rounded-xl space-y-2">
-              <BookOpen className="w-8 h-8 text-gray-500 mx-auto" />
-              <p className="text-sm font-semibold">No knowledge documents found.</p>
-              <p className="text-xs text-gray-500">Try adjusting your search query or click "Import Document".</p>
+            <div className="p-8 text-center text-[#9CA3AF] bg-[#0B0D11] rounded-xl space-y-2 text-xs">
+              <BookOpen className="w-7 h-7 mx-auto text-gray-500" />
+              <p>No knowledge documents found.</p>
             </div>
           ) : (
             filteredDocs.map((doc) => (
-              <div
-                key={doc.id}
-                className="p-4 bg-[#181E2A] border border-[#2A3447] hover:border-[#F5C518]/40 rounded-xl transition-all space-y-3"
-              >
+              <div key={doc.id} className="p-4 bg-[#0B0D11] border border-[#2A2E35] rounded-xl space-y-2.5">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div>
-                    <div className="flex items-center space-x-2 mb-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-1">
                       <span className="px-2 py-0.5 text-[10px] font-semibold bg-[#F5C518]/10 text-[#F5C518] rounded border border-[#F5C518]/20">
                         {doc.category}
                       </span>
-                      <span className="px-2 py-0.5 text-[10px] font-mono text-gray-300 bg-gray-800 rounded">
-                        {doc.fileType}
+                      <span className="px-2 py-0.5 text-[10px] font-mono text-gray-300 bg-[#141821] rounded">
+                        v{doc.version} • {doc.academicSession}
                       </span>
-                      <span className="text-xs text-gray-400">• Source: {doc.source}</span>
-                      {doc.isPreset && (
-                        <span className="px-2 py-0.5 text-[10px] bg-sky-500/10 text-sky-400 rounded border border-sky-500/20">
-                          Official ABU Preset
-                        </span>
-                      )}
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-bold rounded border ${
+                          doc.reviewStatus === 'Verified'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : doc.reviewStatus === 'Needs Review'
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            : 'bg-red-500/15 text-red-300 border-red-500/30'
+                        }`}
+                      >
+                        {doc.reviewStatus}
+                      </span>
                     </div>
-                    <h3 className="text-base font-bold text-white">{doc.title}</h3>
+                    <h3 className="text-sm font-bold text-white">{doc.title}</h3>
+                    <div className="text-[11px] text-[#9CA3AF]">
+                      {doc.institution} • Source: {doc.source} • Verified: {doc.lastVerifiedAt}
+                    </div>
                   </div>
 
-                  <div className="flex items-center space-x-2 self-end md:self-auto">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={doc.reviewStatus}
+                      onChange={(e) => handleStatusChange(doc, e.target.value as KnowledgeReviewStatus)}
+                      className="bg-[#141821] border border-[#2A2E35] rounded-lg px-2 py-1.5 text-xs text-white"
+                    >
+                      <option value="Verified">Verified</option>
+                      <option value="Needs Review">Needs Review</option>
+                      <option value="Outdated">Outdated</option>
+                    </select>
                     <button
                       onClick={() => handleReindexDoc(doc)}
                       disabled={isProcessing}
-                      title="Re-index document with Gemma 4"
-                      className="p-2 text-gray-400 hover:text-white bg-[#12161F] border border-[#2A3447] hover:border-[#F5C518] rounded-lg text-xs flex items-center space-x-1"
+                      className="p-2 text-gray-300 bg-[#141821] border border-[#2A2E35] rounded-lg text-xs"
+                      title="Re-index summary"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Re-index</span>
                     </button>
                     <button
                       onClick={() => openEditModal(doc)}
+                      className="p-2 text-gray-300 bg-[#141821] border border-[#2A2E35] rounded-lg text-xs"
                       title="Edit Document"
-                      className="p-2 text-gray-400 hover:text-white bg-[#12161F] border border-[#2A3447] hover:border-[#F5C518] rounded-lg text-xs"
                     >
                       <Edit2 className="w-3.5 h-3.5" />
                     </button>
-                    <button
-                      onClick={() => handleDelete(doc.id, doc.title)}
-                      title="Delete Document"
-                      className="p-2 text-rose-400 hover:text-rose-300 bg-rose-500/10 border border-rose-500/20 hover:border-rose-500 rounded-lg text-xs"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+
+                    {confirmDeleteId === doc.id ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handleDelete(doc.id, doc.title)}
+                          className="px-2 py-1 rounded bg-red-600 text-white text-[11px] font-bold"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="px-2 py-1 rounded bg-[#2A2E35] text-white text-[11px]"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmDeleteId(doc.id)}
+                        className="p-2 text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-lg text-xs"
+                        title="Delete Document"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Summary */}
-                <p className="text-xs text-gray-300 bg-[#12161F] p-3 rounded-lg border border-[#2A3447]/60 leading-relaxed">
-                  <span className="text-[#F5C518] font-semibold">AI Summary:</span> {doc.summary}
-                </p>
-
-                {/* Footer Info & Key Terms */}
-                <div className="flex flex-wrap items-center justify-between text-[11px] text-gray-400 pt-1">
-                  <div className="flex items-center space-x-3">
-                    <span>Size: {doc.fileSize}</span>
-                    <span>Updated: {new Date(doc.updatedAt).toLocaleDateString()}</span>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {doc.keyTerms.map((term, tIdx) => (
-                      <span key={tIdx} className="px-1.5 py-0.5 bg-gray-800 text-gray-400 rounded text-[10px]">
-                        #{term}
-                      </span>
-                    ))}
-                  </div>
-                </div>
+                <p className="text-xs text-gray-300 bg-[#141821] p-2.5 rounded-lg border border-[#2A2E35]">{doc.summary}</p>
               </div>
             ))
           )}
         </div>
       </div>
 
-      {/* Upload & Edit Document Modal */}
+      {/* Upload & Edit Modal */}
       {showUploadModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="bg-[#12161F] border border-[#2A3447] w-full max-w-2xl rounded-2xl flex flex-col shadow-2xl overflow-hidden">
-            <div className="p-5 border-b border-[#2A3447] flex items-center justify-between bg-[#181E2A]">
-              <div className="flex items-center space-x-3">
-                <div className="p-2 bg-[#F5C518]/10 text-[#F5C518] rounded-lg border border-[#F5C518]/30">
-                  <Upload className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">
-                    {editingDoc ? 'Edit Knowledge Document' : 'Import New Knowledge Document'}
-                  </h3>
-                  <p className="text-xs text-gray-400">Document will be indexed using Gemma 4 AI for offline retrieval</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowUploadModal(false)}
-                className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-gray-800"
-              >
+          <div className="bg-[#141821] border border-[#2A2E35] w-full max-w-2xl rounded-2xl flex flex-col shadow-2xl overflow-hidden">
+            <div className="p-4 border-b border-[#2A2E35] flex items-center justify-between">
+              <h3 className="text-base font-bold text-white">
+                {editingDoc ? 'Edit Knowledge Document' : 'Import Knowledge Document'}
+              </h3>
+              <button onClick={() => setShowUploadModal(false)} className="p-1 text-gray-400 hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleImportDocument} className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
-              {/* File Select Trigger */}
-              <div className="p-4 border-2 border-dashed border-[#2A3447] hover:border-[#F5C518]/50 rounded-xl bg-[#181E2A]/50 text-center space-y-2">
-                <Upload className="w-6 h-6 text-[#F5C518] mx-auto" />
-                <div className="text-xs text-gray-300">
-                  <label className="text-[#F5C518] font-bold cursor-pointer hover:underline">
-                    Click to select a file
-                    <input
-                      type="file"
-                      accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.json,.txt,.png,.jpg"
-                      onChange={handleFileUpload}
-                      className="hidden"
-                    />
-                  </label>{' '}
-                  or paste document content below
-                </div>
-                <p className="text-[10px] text-gray-500">Supports PDF, Word (.docx), Excel (.xlsx), CSV, JSON, Images, Text</p>
+            <form onSubmit={handleImportDocument} className="p-5 space-y-3 overflow-y-auto max-h-[75vh] text-xs">
+              <div className="p-3 border border-dashed border-[#2A2E35] rounded-xl bg-[#0B0D11] text-center space-y-1.5">
+                <label className="text-[#F5C518] font-bold cursor-pointer hover:underline">
+                  {isParsingFile ? 'Extracting document text...' : 'Select File (.pdf, .docx, .txt, .md, .csv, .json)'}
+                  <input type="file" accept=".pdf,.docx,.csv,.json,.txt,.md" onChange={handleFileUpload} className="hidden" />
+                </label>
+                {extractionError && (
+                  <p className="text-[11px] text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-1.5">
+                    {extractionError}
+                  </p>
+                )}
               </div>
 
-              {/* Title & Category */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-300 mb-1">Document Title *</label>
-                  <input
-                    type="text"
-                    required
-                    value={docTitle}
-                    onChange={(e) => setDocTitle(e.target.value)}
-                    placeholder="e.g. 2024/2025 Student Handbook"
-                    className="w-full bg-[#181E2A] text-white p-2.5 rounded-xl border border-[#2A3447] focus:outline-none focus:border-[#F5C518] text-xs"
-                  />
+                  <label className="block text-[#9CA3AF] mb-1">Title *</label>
+                  <input type="text" required value={docTitle} onChange={(e) => setDocTitle(e.target.value)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white" />
                 </div>
-
                 <div>
-                  <label className="block text-xs font-semibold text-gray-300 mb-1">Category *</label>
-                  <select
-                    value={docCategory}
-                    onChange={(e) => setDocCategory(e.target.value as KnowledgeCategory)}
-                    className="w-full bg-[#181E2A] text-white p-2.5 rounded-xl border border-[#2A3447] focus:outline-none focus:border-[#F5C518] text-xs"
-                  >
-                    {CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                  <label className="block text-[#9CA3AF] mb-1">Category *</label>
+                  <select value={docCategory} onChange={(e) => setDocCategory(e.target.value as KnowledgeCategory)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white">
+                    {CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
                       </option>
                     ))}
                   </select>
                 </div>
-              </div>
-
-              {/* File Type & Source */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-300 mb-1">Format Type</label>
-                  <select
-                    value={docFileType}
-                    onChange={(e) => setDocFileType(e.target.value as any)}
-                    className="w-full bg-[#181E2A] text-white p-2.5 rounded-xl border border-[#2A3447] focus:outline-none focus:border-[#F5C518] text-xs"
-                  >
-                    <option value="PDF">PDF Document</option>
-                    <option value="DOCX">Word Document (.docx)</option>
-                    <option value="XLSX">Excel Spreadsheet (.xlsx)</option>
-                    <option value="CSV">CSV File</option>
-                    <option value="JSON">JSON Dataset</option>
-                    <option value="IMAGE">Image / Map</option>
-                    <option value="TEXT">Plain Text</option>
+                  <label className="block text-[#9CA3AF] mb-1">Institution</label>
+                  <input type="text" value={docInstitution} onChange={(e) => setDocInstitution(e.target.value)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white" />
+                </div>
+                <div>
+                  <label className="block text-[#9CA3AF] mb-1">Source Office</label>
+                  <input type="text" value={docSource} onChange={(e) => setDocSource(e.target.value)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white" />
+                </div>
+                <div>
+                  <label className="block text-[#9CA3AF] mb-1">Academic Session</label>
+                  <input type="text" value={docSession} onChange={(e) => setDocSession(e.target.value)} placeholder="2025/2026" className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white" />
+                </div>
+                <div>
+                  <label className="block text-[#9CA3AF] mb-1">Review Status</label>
+                  <select value={docReviewStatus} onChange={(e) => setDocReviewStatus(e.target.value as KnowledgeReviewStatus)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white">
+                    <option value="Verified">Verified</option>
+                    <option value="Needs Review">Needs Review</option>
+                    <option value="Outdated">Outdated</option>
                   </select>
                 </div>
-
                 <div>
-                  <label className="block text-xs font-semibold text-gray-300 mb-1">Source / Department</label>
-                  <input
-                    type="text"
-                    value={docSource}
-                    onChange={(e) => setDocSource(e.target.value)}
-                    placeholder="e.g. ABU Senate Registry"
-                    className="w-full bg-[#181E2A] text-white p-2.5 rounded-xl border border-[#2A3447] focus:outline-none focus:border-[#F5C518] text-xs"
-                  />
+                  <label className="block text-[#9CA3AF] mb-1">Version</label>
+                  <input type="text" value={docVersion} onChange={(e) => setDocVersion(e.target.value)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white" />
+                </div>
+                <div>
+                  <label className="block text-[#9CA3AF] mb-1">Last Verified Date</label>
+                  <input type="date" value={docLastVerifiedAt} onChange={(e) => setDocLastVerifiedAt(e.target.value)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white" />
                 </div>
               </div>
 
-              {/* Content Box */}
               <div>
-                <label className="block text-xs font-semibold text-gray-300 mb-1">Raw Text / Extract Content *</label>
-                <textarea
-                  required
-                  rows={8}
-                  value={docContent}
-                  onChange={(e) => setDocContent(e.target.value)}
-                  placeholder="Paste or view extracted document text here..."
-                  className="w-full bg-[#181E2A] text-white p-3 rounded-xl border border-[#2A3447] focus:outline-none focus:border-[#F5C518] text-xs font-mono"
-                />
+                <label className="block text-[#9CA3AF] mb-1">Content *</label>
+                <textarea rows={6} required value={docContent} onChange={(e) => setDocContent(e.target.value)} className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl p-3 text-white font-mono" />
               </div>
 
-              <div className="pt-3 border-t border-[#2A3447] flex items-center justify-end space-x-3">
-                <button
-                  type="button"
-                  onClick={() => setShowUploadModal(false)}
-                  className="px-4 py-2 bg-[#181E2A] hover:bg-[#2A3447] text-gray-300 text-xs font-semibold rounded-xl"
-                >
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowUploadModal(false)} className="px-4 py-2 rounded-xl bg-[#2A2E35] text-white">
                   Cancel
                 </button>
-                <button
-                  type="submit"
-                  disabled={isProcessing}
-                  className="px-5 py-2 bg-[#F5C518] hover:bg-[#d9ae14] text-[#0B0D11] text-xs font-bold rounded-xl flex items-center space-x-1.5"
-                >
-                  {isProcessing ? (
-                    <>
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Indexing with Gemma 4...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{editingDoc ? 'Update & Index' : 'Import & Index'}</span>
-                    </>
-                  )}
+                <button type="submit" disabled={isProcessing} className="px-5 py-2 rounded-xl bg-[#F5C518] text-[#0B0D11] font-bold flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {isProcessing ? 'Indexing...' : editingDoc ? 'Update & Index' : 'Import & Index'}
                 </button>
               </div>
             </form>

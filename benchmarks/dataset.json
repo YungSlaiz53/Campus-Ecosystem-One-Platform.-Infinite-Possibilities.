@@ -1,0 +1,154 @@
+{
+  "version": "1.0.0",
+  "description": "Reproducible Campus Ecosystem RAG & Offline Inference Benchmark Dataset (Synthetic Generic University + ABU Pilot Reference Policies)",
+  "documents": [
+    {
+      "id": "bench-handbook-2026",
+      "universityId": "univ-pilot",
+      "title": "Undergraduate Academic Handbook & Examination Regulations",
+      "source": "Academic Registry",
+      "institution": "Pilot University",
+      "academicSession": "2025/2026",
+      "reviewStatus": "Verified",
+      "updatedAt": "2026-01-15T00:00:00.000Z",
+      "pages": [
+        {
+          "pageNumber": 1,
+          "text": "1. COURSE REGISTRATION & ADD/DROP POLICY\nAll undergraduate students must complete online course registration within the first three weeks of each semester. A minimum of 15 credit units and a maximum of 24 credit units may be registered per semester unless an overload waiver is approved by the Head of Department and Dean."
+        },
+        {
+          "pageNumber": 2,
+          "text": "2. EXAMINATION ATTENDANCE & ELIGIBILITY\nA student must attain at least 75 percent attendance in lectures, tutorials, and practical laboratory sessions to sit for end-of-semester examinations. Students must present a signed University Student ID Card and printed Examination Card at every examination hall."
+        },
+        {
+          "pageNumber": 3,
+          "text": "3. GRADING SCALE & PROBATION RULES\nGrade points follow the 5.00 scale: A = 5 (70-100%), B = 4 (60-69%), C = 3 (50-59%), D = 2 (45-49%), E = 1 (40-44%), F = 0 (0-39%). A student whose CGPA falls below 1.00 at the end of an academic session is placed on Academic Probation."
+        }
+      ]
+    },
+    {
+      "id": "bench-hostel-2026",
+      "universityId": "univ-pilot",
+      "title": "Student Residence & Hostel Allocation Policy",
+      "source": "Student Affairs Division",
+      "institution": "Pilot University",
+      "academicSession": "2025/2026",
+      "reviewStatus": "Verified",
+      "updatedAt": "2026-01-18T00:00:00.000Z",
+      "pages": [
+        {
+          "pageNumber": 1,
+          "text": "HOSTEL ALLOCATION & HALL GUIDELINES\nSuleiman Hall operates as a female undergraduate residence hall with 24/7 security checkpoint access. Danfodio Hall accommodates male undergraduate residents near the Sports Complex. High-wattage cooking coils and unapproved electrical appliances are strictly prohibited in all rooms to prevent fire hazards."
+        },
+        {
+          "pageNumber": 2,
+          "text": "VISITING HOURS & MAINTENANCE REPORTING\nApproved visitor access ends at 20:00 daily at the hall porter's lodge. Plumbing leaks, broken sockets, or sanitation faults should be logged through Campus Pulse with photo evidence for Estates & Maintenance dispatch."
+        }
+      ]
+    },
+    {
+      "id": "bench-library-2026",
+      "universityId": "univ-pilot",
+      "title": "Kashim Ibrahim Library Hours & Borrowing Policy",
+      "source": "University Library Services",
+      "institution": "Pilot University",
+      "academicSession": "2025/2026",
+      "reviewStatus": "Verified",
+      "updatedAt": "2026-01-10T00:00:00.000Z",
+      "pages": [
+        {
+          "pageNumber": 1,
+          "text": "LIBRARY HOURS & STUDY ZONES\nKashim Ibrahim Library opens from 08:00 to 22:00 Monday through Saturday. The 3rd Floor Quiet Zone requires strict silence and headphones-only media usage. Undergraduate borrowers may check out up to 4 circulating textbooks for 14 days."
+        }
+      ]
+    },
+    {
+      "id": "bench-calendar-legacy",
+      "universityId": "univ-pilot",
+      "title": "Legacy Tuition Schedule (Archived)",
+      "source": "Bursary Office",
+      "institution": "Pilot University",
+      "academicSession": "2022/2023",
+      "reviewStatus": "Outdated",
+      "updatedAt": "2023-02-01T00:00:00.000Z",
+      "pages": [
+        {
+          "pageNumber": 1,
+          "text": "ARCHIVED BURSARY SCHEDULE\nHistoric 2022/2023 session fee deadlines expired in March 2023. Students must confirm current tuition portals with the Bursary."
+        }
+      ]
+    },
+    {
+      "id": "bench-medical-2026",
+      "universityId": "univ-pilot",
+      "title": "University Health Services & Emergency Triage",
+      "source": "Health Directorate",
+      "institution": "Pilot University",
+      "academicSession": "2025/2026",
+      "reviewStatus": "Verified",
+      "updatedAt": "2026-01-20T00:00:00.000Z",
+      "pages": [
+        {
+          "pageNumber": 1,
+          "text": "24/7 SICK BAY & AMBULANCE DISPATCH\nUniversity Health Services provides 24/7 emergency medical care, outpatient pharmacy, and ambulance pickup across campus hostels and academic blocks. Present your valid student medical card at the reception desk."
+        }
+      ]
+    }
+  ],
+  "queries": [
+    {
+      "id": "q-attendance",
+      "query": "What minimum lecture attendance percentage is required for examinations?",
+      "expectedDocumentIds": ["bench-handbook-2026"],
+      "expectedPage": 2,
+      "type": "covered"
+    },
+    {
+      "id": "q-credit-limit",
+      "query": "What is the maximum credit units per semester without an overload waiver?",
+      "expectedDocumentIds": ["bench-handbook-2026"],
+      "expectedPage": 1,
+      "type": "covered"
+    },
+    {
+      "id": "q-cgpa-probation",
+      "query": "When is a student placed on Academic Probation under the 5.00 grading scale?",
+      "expectedDocumentIds": ["bench-handbook-2026"],
+      "expectedPage": 3,
+      "type": "covered"
+    },
+    {
+      "id": "q-suleiman-hostel",
+      "query": "Which residence hall is designated as a female undergraduate hostel with cooking coil rules?",
+      "expectedDocumentIds": ["bench-hostel-2026"],
+      "expectedPage": 1,
+      "type": "covered"
+    },
+    {
+      "id": "q-library-hours",
+      "query": "What are Kashim Ibrahim Library opening hours and borrowing limits?",
+      "expectedDocumentIds": ["bench-library-2026"],
+      "expectedPage": 1,
+      "type": "covered"
+    },
+    {
+      "id": "q-health-emergency",
+      "query": "Does University Health Services provide 24/7 emergency ambulance care?",
+      "expectedDocumentIds": ["bench-medical-2026"],
+      "expectedPage": 1,
+      "type": "covered"
+    },
+    {
+      "id": "q-out-of-scope-1",
+      "query": "What is the orbital velocity of Jupiter moon Europa?",
+      "expectedDocumentIds": [],
+      "type": "out-of-scope"
+    },
+    {
+      "id": "q-out-of-scope-2",
+      "query": "Explain cryptocurrency derivatives margin liquidation formulas",
+      "expectedDocumentIds": [],
+      "type": "out-of-scope"
+    }
+  ]
+}

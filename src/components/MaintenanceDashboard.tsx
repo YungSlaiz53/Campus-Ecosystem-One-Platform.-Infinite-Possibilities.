@@ -13,17 +13,19 @@ import {
   RefreshCw,
   Send
 } from 'lucide-react';
-import { ComplaintTicket, UserProfile, ComplaintUrgency, TicketStatus } from '../types';
+import type { ComplaintTicket, UserProfile, TicketStatus, University } from '../types';
 import { getAllComplaints, updateComplaintStatus, addSystemLog } from '../services/db';
 
 interface MaintenanceDashboardProps {
   currentStaff: UserProfile;
+  university?: University | null;
   onLogout: () => void;
 }
 
 export const MaintenanceDashboard: React.FC<MaintenanceDashboardProps> = ({
   currentStaff,
-  onLogout
+  university,
+  onLogout,
 }) => {
   const [complaints, setComplaints] = useState<ComplaintTicket[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -114,7 +116,7 @@ export const MaintenanceDashboard: React.FC<MaintenanceDashboardProps> = ({
                 <Wrench className="w-3.5 h-3.5" />
                 CAMPUS PULSE MAINTENANCE PORTAL
               </span>
-              <span className="text-xs text-[#9CA3AF] font-mono">campus-ecosystem.abu</span>
+              <span className="text-xs text-[#9CA3AF] font-mono">{university?.abbreviation || 'Campus'} Estates</span>
             </div>
 
             <h1 className="text-2xl md:text-3xl font-black text-white tracking-tight">
@@ -334,6 +336,13 @@ export const MaintenanceDashboard: React.FC<MaintenanceDashboardProps> = ({
             <div className="p-4 rounded-xl bg-[#0B0D11] border border-[#2A2E35] space-y-2 text-xs">
               <div><strong className="text-[#9CA3AF]">Location:</strong> {editingTicket.location}</div>
               <div><strong className="text-[#9CA3AF]">Description:</strong> {editingTicket.description}</div>
+              {editingTicket.imageEvidence && (
+                <img
+                  src={editingTicket.imageEvidence}
+                  alt="Evidence"
+                  className="w-40 h-28 object-cover rounded-lg border border-[#2A2E35] mt-2"
+                />
+              )}
             </div>
 
             <form onSubmit={handleSaveTicketUpdate} className="space-y-4">

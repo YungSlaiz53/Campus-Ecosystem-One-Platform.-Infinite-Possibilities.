@@ -1,582 +1,665 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Map,
-  MapPin,
+  Map as MapIcon,
   Search,
-  Clock,
-  Building2,
   Navigation,
-  Compass,
-  Footprints,
-  Sparkles,
-  Bot,
-  Info,
-  ChevronRight,
+  Clock,
+  Star,
   ExternalLink,
-  Bell,
-  User,
-  Send,
-  CheckCircle2,
-  X
+  MapPin,
+  Users,
+  Accessibility,
+  Copy,
+  Compass,
+  Shield,
+  History,
+  LocateFixed,
+  Building2,
 } from 'lucide-react';
-import { Building, NavigationRoute, UserProfile } from '../../types';
-import { CAMPUS_BUILDINGS } from '../../data/mockData';
-import { askAi } from '../../services/aiService';
-import { recordUserActivity } from '../../services/db';
+import type {
+  CampusLocation,
+  CampusPlaceCategory,
+  University,
+  UserProfile,
+} from '../../types';
+import {
+  getCampusLocations,
+  getSavedPlaceMeta,
+  toggleFavouritePlace,
+  recordRecentPlace,
+  recordUserActivity,
+} from '../../services/db';
+import {
+  buildGoogleMapsDirectionsUrl,
+  buildGoogleMapsSearchUrl,
+  calculateHaversineMeters,
+  type TravelMode,
+} from '../../utils/maps';
+import { LocateFriendPanel } from './LocateFriendPanel';
+import { AdminCampusMapManager } from './AdminCampusMapManager';
 
 interface CampusNavigatorModuleProps {
-  user?: UserProfile;
-  onUserUpdate?: (u: UserProfile) => void;
+  user: UserProfile;
+  university?: University | null;
+  onUserUpdate: (updated: UserProfile) => void;
 }
 
-export const CampusNavigatorModule: React.FC<CampusNavigatorModuleProps> = ({ user, onUserUpdate }) => {
-  const [buildings, setBuildings] = useState<Building[]>(CAMPUS_BUILDINGS);
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+const CATEGORIES: Array<'All' | CampusPlaceCategory> = [
+  'All',
+  'Lecture',
+  'Hostel',
+  'Library',
+  'Department',
+  'Admin',
+  'Food',
+  'Clinic',
+  'Recreation',
+  'Gate',
+];
+
+export const CampusNavigatorModule: React.FC<CampusNavigatorModuleProps> = ({
+  user,
+  university,
+  onUserUpdate,
+}) => {
+  const [subTab, setSubTab] = useState<'directory' | 'directions' | 'friends' | 'admin-map'>('directory');
+  const [locations, setLocations] = useState<CampusLocation[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedBuilding, setSelectedBuilding] = useState<Building | null>(CAMPUS_BUILDINGS[0]);
+  const [selectedCategory, setSelectedCategory] = useState<'All' | CampusPlaceCategory>('All');
+  const [filterMode, setFilterMode] = useState<'all' | 'favourites' | 'recent' | 'nearby'>('all');
+  const [favourites, setFavourites] = useState<string[]>([]);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [selectedPlace, setSelectedPlace] = useState<CampusLocation | null>(null);
 
-  // Student Identity & Location Self-Finder
-  const [studentRegNumber, setStudentRegNumber] = useState(user?.regNumber || 'U22CS1045');
-  const [myLocationBuilding, setMyLocationBuilding] = useState(CAMPUS_BUILDINGS[0].name);
-  const [isLocationPinned, setIsLocationPinned] = useState(false);
+  // Google Maps Directions state
+  const [userGps, setUserGps] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [gpsNotice, setGpsNotice] = useState<string>('');
+  const [originPlaceId, setOriginPlaceId] = useState<string>('gps');
+  const [manualOriginText, setManualOriginText] = useState<string>('');
+  const [destPlaceId, setDestPlaceId] = useState<string>('');
+  const [customDestQuery, setCustomDestQuery] = useState<string>('');
+  const [travelMode, setTravelMode] = useState<TravelMode>('walking');
+  const [copiedMsg, setCopiedMsg] = useState<string>('');
 
-  // Meet-Up Request State
-  const [targetRegNumber, setTargetRegNumber] = useState('U22CS1012');
-  const [meetupBuilding, setMeetupBuilding] = useState(CAMPUS_BUILDINGS[2].name);
-  const [meetupMessage, setMeetupMessage] = useState('Hey! Let\'s meet up for study group discussion.');
-  const [activeNotification, setActiveNotification] = useState<{
-    fromReg: string;
-    fromName: string;
-    location: string;
-    message: string;
-    timestamp: string;
-  } | null>(null);
+  const loadLocations = async () => {
+    const list = await getCampusLocations(university?.id || user.universityId);
+    setLocations(list);
+    if (list.length > 0 && !selectedPlace) setSelectedPlace(list[0]);
+    if (list.length > 0 && !destPlaceId) setDestPlaceId(list[0].id);
 
-  const handleSelectBuilding = async (bld: Building) => {
-    setSelectedBuilding(bld);
-    if (user && onUserUpdate) {
-      const updated = await recordUserActivity(
-        user.id,
-        'Explored Campus Location',
-        `Viewed details & directions for ${bld.name} (${bld.code})`,
-        {
-          buildingsVisitedCount: (user.buildingsVisitedCount || 0) + 1,
-          mapInteractionsCount: (user.mapInteractionsCount || 0) + 1
-        },
-        5,
-        10
-      );
-      if (updated) onUserUpdate(updated);
-    }
+    const saved = await getSavedPlaceMeta(user.id);
+    setFavourites(saved.favourites);
+    setRecentIds(saved.recentIds);
   };
-
-  // Route Directions
-  const [routeOrigin, setRouteOrigin] = useState<string>(CAMPUS_BUILDINGS[3].name); // Hostel
-  const [routeDestination, setRouteDestination] = useState<string>(CAMPUS_BUILDINGS[0].name); // Science
-  const [calculatedRoute, setCalculatedRoute] = useState<NavigationRoute | null>(null);
-
-  // AI Navigator Assistant Query
-  const [aiNavQuery, setAiNavQuery] = useState('');
-  const [aiNavResponse, setAiNavResponse] = useState<string | null>(null);
-  const [isAiNavLoading, setIsAiNavLoading] = useState(false);
-
-  // Leaflet initialization safeguard
-  const [leafletMapReady, setLeafletMapReady] = useState(false);
 
   useEffect(() => {
-    // Calculate initial route
-    handleCalculateRoute();
-  }, []);
+    loadLocations();
+  }, [user.id, university?.id]);
 
-  const handleCalculateRoute = async () => {
-    const fromBld = buildings.find(b => b.name === routeOrigin) || buildings[3];
-    const toBld = buildings.find(b => b.name === routeDestination) || buildings[0];
+  const requestDeviceGps = () => {
+    if (!navigator.geolocation) {
+      setGpsNotice('Browser geolocation unavailable. Select any campus building below as your starting point.');
+      setOriginPlaceId(locations[0]?.id || 'manual');
+      return;
+    }
+    setGpsNotice('Requesting device GPS only for distance & route starting point...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setUserGps({ latitude: pos.coords.latitude, longitude: pos.coords.longitude });
+        setOriginPlaceId('gps');
+        setGpsNotice(
+          `Using current device GPS (${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)})`
+        );
+      },
+      () => {
+        setGpsNotice('Location permission declined. Choose a starting building or enter an origin address manually.');
+        if (locations.length > 0) setOriginPlaceId(locations[0].id);
+      },
+      { enableHighAccuracy: true, timeout: 8000 }
+    );
+  };
 
-    const distMeters = Math.floor(250 + Math.random() * 450);
-    const mins = Math.ceil(distMeters / 70); // avg 70m/min walking speed
+  const referenceCoords = useMemo(() => {
+    if (originPlaceId === 'gps' && userGps) return userGps;
+    const found = locations.find((l) => l.id === originPlaceId);
+    if (found) return { latitude: found.latitude, longitude: found.longitude };
+    if (university?.mapConfig) {
+      return { latitude: university.mapConfig.centerLat, longitude: university.mapConfig.centerLng };
+    }
+    return null;
+  }, [originPlaceId, userGps, locations, university]);
 
-    setCalculatedRoute({
-      from: fromBld.name,
-      to: toBld.name,
-      distanceMeters: distMeters,
-      walkingMinutes: mins,
-      steps: [
-        `Exit ${fromBld.name} through main entrance quadrangle.`,
-        `Head north along Central Campus Canopy Path past the Library Fountain.`,
-        `Turn right at Student Union Pavilion walkway.`,
-        `Arrive at ${toBld.name} main reception.`
-      ]
+  const filteredLocations = useMemo(() => {
+    let list = locations.filter((loc) => {
+      if (selectedCategory !== 'All' && loc.category !== selectedCategory) return false;
+      if (filterMode === 'favourites' && !favourites.includes(loc.id)) return false;
+      if (filterMode === 'recent' && !recentIds.includes(loc.id)) return false;
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        loc.name.toLowerCase().includes(q) ||
+        loc.code.toLowerCase().includes(q) ||
+        loc.description.toLowerCase().includes(q) ||
+        loc.departments.some((d) => d.toLowerCase().includes(q)) ||
+        loc.facilities.some((f) => f.toLowerCase().includes(q))
+      );
     });
 
-    if (user && onUserUpdate) {
-      const updated = await recordUserActivity(
-        user.id,
-        'Calculated Navigation Route',
-        `Generated directions from ${fromBld.name} to ${toBld.name}`,
-        {
-          directionsRequestedCount: (user.directionsRequestedCount || 0) + 1,
-          mapInteractionsCount: (user.mapInteractionsCount || 0) + 1
-        },
-        5,
-        10
-      );
-      if (updated) onUserUpdate(updated);
+    if (filterMode === 'nearby' && referenceCoords) {
+      list = [...list].sort((a, b) => {
+        const da = calculateHaversineMeters(referenceCoords, { latitude: a.latitude, longitude: a.longitude });
+        const db = calculateHaversineMeters(referenceCoords, { latitude: b.latitude, longitude: b.longitude });
+        return da - db;
+      });
     }
+    return list;
+  }, [locations, selectedCategory, filterMode, favourites, recentIds, searchQuery, referenceCoords]);
+
+  const handleSelectPlace = async (place: CampusLocation) => {
+    setSelectedPlace(place);
+    setDestPlaceId(place.id);
+    const meta = await recordRecentPlace(user.id, place.id);
+    setRecentIds(meta.recentIds);
+    const updated = await recordUserActivity(
+      user.id,
+      'Campus Place Viewed',
+      `Inspected ${place.name} (${place.code})`,
+      {
+        navigatorSearches: (user.navigatorSearches || 0) + 1,
+        buildingsVisitedCount: (user.buildingsVisitedCount || 0) + 1,
+      },
+      0,
+      5
+    );
+    if (updated) onUserUpdate(updated);
   };
 
-  const handleAskAiNavigator = async () => {
-    if (!aiNavQuery.trim()) return;
-    setIsAiNavLoading(true);
-
-    const prompt = `Student asks campus navigation question: "${aiNavQuery}"
-Available Campus Buildings:
-${buildings.map(b => `- ${b.name} (${b.category}): ${b.openingHours}. Facilities: ${b.facilities.join(', ')}. Departments: ${b.departments.join(', ')}`).join('\n')}
-
-Provide a direct, helpful 2-sentence guide naming the exact building and why it fits.`;
-
-    const res = await askAi(prompt, "You are Gemma 4, an interactive university campus guide.", false);
-    setIsAiNavLoading(false);
-    setAiNavResponse(res.text);
+  const handleToggleFavourite = async (placeId: string) => {
+    const meta = await toggleFavouritePlace(user.id, placeId);
+    setFavourites(meta.favourites);
   };
 
-  const filteredBuildings = buildings.filter(b => {
-    const matchesCat = selectedCategory === 'All' || b.category === selectedCategory;
-    const matchesSearch = b.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          b.code.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                          b.departments.some(d => d.toLowerCase().includes(searchQuery.toLowerCase()));
-    return matchesCat && matchesSearch;
+  const selectedDestinationPlace = locations.find((l) => l.id === destPlaceId) || selectedPlace;
+
+  const activeOriginForUrl = useMemo(() => {
+    if (originPlaceId === 'gps' && userGps) return userGps;
+    if (originPlaceId === 'manual' && manualOriginText.trim()) return manualOriginText.trim();
+    const orig = locations.find((l) => l.id === originPlaceId);
+    if (orig) return { latitude: orig.latitude, longitude: orig.longitude };
+    return null;
+  }, [originPlaceId, userGps, manualOriginText, locations]);
+
+  const activeDestinationForUrl = useMemo(() => {
+    if (customDestQuery.trim()) {
+      return `${customDestQuery.trim()}, ${university?.name || ''}`;
+    }
+    if (selectedDestinationPlace) {
+      return {
+        latitude: selectedDestinationPlace.latitude,
+        longitude: selectedDestinationPlace.longitude,
+      };
+    }
+    return university?.address || university?.name || 'Campus';
+  }, [customDestQuery, selectedDestinationPlace, university]);
+
+  const googleDirectionsUrl = buildGoogleMapsDirectionsUrl({
+    origin: activeOriginForUrl,
+    destination: activeDestinationForUrl,
+    travelMode,
   });
 
-  const getOccupancyBadge = (status: Building['occupancyStatus']) => {
-    switch (status) {
-      case 'Low': return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
-      case 'Moderate': return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
-      case 'Busy': return 'bg-amber-500/20 text-amber-400 border-amber-500/30';
-      case 'Full': return 'bg-red-500/20 text-red-400 border-red-500/30';
-    }
+  const routeMetrics = useMemo(() => {
+    if (!referenceCoords || !selectedDestinationPlace || customDestQuery.trim()) return null;
+    const meters = calculateHaversineMeters(referenceCoords, {
+      latitude: selectedDestinationPlace.latitude,
+      longitude: selectedDestinationPlace.longitude,
+    });
+    const speedMpm =
+      travelMode === 'driving' ? 500 : travelMode === 'bicycling' ? 220 : travelMode === 'transit' ? 350 : 75;
+    return {
+      meters,
+      minutes: Math.max(1, Math.round(meters / speedMpm)),
+    };
+  }, [referenceCoords, selectedDestinationPlace, travelMode, customDestQuery]);
+
+  const handleTrackDirectionsOpen = async () => {
+    const updated = await recordUserActivity(
+      user.id,
+      'Google Maps Directions Opened',
+      `Requested ${travelMode} directions to ${customDestQuery || selectedDestinationPlace?.name || 'Campus'}`,
+      {
+        directionsRequestedCount: (user.directionsRequestedCount || 0) + 1,
+        mapInteractionsCount: (user.mapInteractionsCount || 0) + 1,
+      },
+      0,
+      10
+    );
+    if (updated) onUserUpdate(updated);
+  };
+
+  const handleCopyPlace = (place: CampusLocation) => {
+    const url = buildGoogleMapsSearchUrl({ latitude: place.latitude, longitude: place.longitude });
+    navigator.clipboard?.writeText(`${place.name} (${place.code})\n${url}`);
+    setCopiedMsg(`Copied ${place.name} Google Maps link.`);
+    setTimeout(() => setCopiedMsg(''), 2500);
   };
 
   return (
-    <div id="campus-navigator-module" className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto text-white">
-      {/* Notification Popup Modal for Meet-up Request */}
-      {activeNotification && (
-        <div className="fixed top-6 right-6 z-50 max-w-sm w-full p-4 rounded-2xl bg-[#141821] border-2 border-[#F5C518] shadow-2xl animate-in slide-in-from-top-6 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#2A2E35] pb-2">
-            <div className="flex items-center gap-2 text-[#F5C518] font-bold text-xs">
-              <Bell className="w-4 h-4 animate-bounce" />
-              <span>Campus Meet-up Alert</span>
-            </div>
-            <button onClick={() => setActiveNotification(null)} className="text-[#9CA3AF] hover:text-white">
-              <X className="w-4 h-4" />
+    <div id="campus-navigator-module" className="p-6 md:p-8 max-w-7xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-black text-white flex items-center gap-2.5">
+            <MapIcon className="w-6 h-6 text-[#F5C518]" />
+            Campus Navigator & Locate a Friend
+          </h2>
+          <p className="text-xs text-[#9CA3AF] mt-1">
+            {university?.name || 'University Campus'} • Real Google Maps handoff, accessible places & mutual consent friend meetup
+          </p>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5 bg-[#141821] p-1.5 rounded-xl border border-[#2A2E35]">
+          <button
+            type="button"
+            onClick={() => setSubTab('directory')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              subTab === 'directory' ? 'bg-[#F5C518] text-[#0B0D11]' : 'text-[#9CA3AF] hover:text-white'
+            }`}
+          >
+            <Building2 className="w-3.5 h-3.5" /> Campus Places
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('directions')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              subTab === 'directions' ? 'bg-[#F5C518] text-[#0B0D11]' : 'text-[#9CA3AF] hover:text-white'
+            }`}
+          >
+            <Navigation className="w-3.5 h-3.5" /> Google Maps Directions
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('friends')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+              subTab === 'friends' ? 'bg-[#F5C518] text-[#0B0D11]' : 'text-[#9CA3AF] hover:text-white'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" /> Locate a Friend
+          </button>
+          {user.role === 'admin' && (
+            <button
+              type="button"
+              onClick={() => setSubTab('admin-map')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                subTab === 'admin-map' ? 'bg-purple-500 text-white' : 'text-[#9CA3AF] hover:text-white'
+              }`}
+            >
+              <Shield className="w-3.5 h-3.5" /> Manage Places
             </button>
+          )}
+        </div>
+      </div>
+
+      {copiedMsg && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs">
+          {copiedMsg}
+        </div>
+      )}
+
+      {/* TAB 1: CAMPUS PLACES DIRECTORY */}
+      {subTab === 'directory' && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-4">
+            {/* Search & Filters */}
+            <div className="p-4 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-3">
+              <div className="flex flex-wrap gap-2">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Search className="w-4 h-4 text-[#9CA3AF] absolute left-3.5 top-2.5" />
+                  <input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={`Search ${university?.abbreviation || 'campus'} hostels, lecture halls, libraries...`}
+                    className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl pl-10 pr-3 py-2 text-xs text-white"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={requestDeviceGps}
+                  className="px-3 py-2 rounded-xl bg-[#0B0D11] border border-[#2A2E35] hover:border-[#F5C518] text-xs font-semibold text-[#F5C518] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" /> Use GPS for Distance
+                </button>
+              </div>
+
+              {gpsNotice ? (
+                <p className="text-[11px] text-[#9CA3AF]">{gpsNotice}</p>
+              ) : (
+                <p className="text-[11px] text-[#9CA3AF]">
+                  Works with or without GPS — choose any campus building or landmark directly for distance estimates and directions.
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    ['all', 'All Places'],
+                    ['favourites', `Favourites (${favourites.length})`],
+                    ['recent', `Recent (${recentIds.length})`],
+                    ['nearby', 'Nearest First'],
+                  ] as const
+                ).map(([mode, label]) => (
+                  <button
+                    type="button"
+                    key={mode}
+                    onClick={() => setFilterMode(mode)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      filterMode === mode
+                        ? 'bg-[#F5C518] text-[#0B0D11]'
+                        : 'bg-[#0B0D11] text-[#9CA3AF] border border-[#2A2E35]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap gap-1.5">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    type="button"
+                    key={cat}
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                      selectedCategory === cat
+                        ? 'bg-[#2A2E35] text-white border border-[#F5C518]/40'
+                        : 'text-[#9CA3AF] hover:text-white'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Places Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[600px] overflow-y-auto pr-1">
+              {filteredLocations.map((loc) => {
+                const isFav = favourites.includes(loc.id);
+                const isSelected = selectedPlace?.id === loc.id;
+                const dist = referenceCoords
+                  ? calculateHaversineMeters(referenceCoords, { latitude: loc.latitude, longitude: loc.longitude })
+                  : null;
+                return (
+                  <div
+                    key={loc.id}
+                    onClick={() => handleSelectPlace(loc)}
+                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#141821] border-[#F5C518]'
+                        : 'bg-[#141821] border-[#2A2E35] hover:border-[#F5C518]/40'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#0B0D11] text-[#F5C518] border border-[#2A2E35]">
+                          {loc.code} • {loc.category}
+                        </span>
+                        <h4 className="text-sm font-bold text-white mt-1.5">{loc.name}</h4>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleFavourite(loc.id);
+                        }}
+                        className={`p-1.5 rounded-lg cursor-pointer ${
+                          isFav ? 'text-[#F5C518]' : 'text-[#6B7280] hover:text-white'
+                        }`}
+                        title="Toggle favourite"
+                      >
+                        <Star className={`w-4 h-4 ${isFav ? 'fill-[#F5C518]' : ''}`} />
+                      </button>
+                    </div>
+                    <p className="text-xs text-[#9CA3AF] mt-1 line-clamp-2">{loc.description}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mt-3 text-[11px] text-[#9CA3AF]">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-[#F5C518]" /> {loc.openingHours}
+                      </span>
+                      {dist !== null && (
+                        <span className="font-mono text-emerald-400">
+                          {dist < 1000 ? `${dist} m` : `${(dist / 1000).toFixed(2)} km`}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="text-xs space-y-1.5">
-            <div className="text-white font-bold">
-              Student <span className="text-[#F5C518] font-mono">{activeNotification.fromReg}</span> ({activeNotification.fromName})
-            </div>
-            <p className="text-[#9CA3AF]">Requested to meet you at <strong className="text-white">{activeNotification.location}</strong></p>
-            <div className="p-2.5 rounded-xl bg-[#0B0D11] border border-[#2A2E35] text-xs text-blue-300 italic">
-              "{activeNotification.message}"
-            </div>
-          </div>
+          {/* Right: Selected Place Detail & Google Maps Handoff */}
+          <div className="space-y-4">
+            {selectedPlace ? (
+              <div className="p-5 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-4 sticky top-24">
+                <div>
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-[#F5C518]/15 text-[#F5C518] font-bold">
+                    {selectedPlace.code} • {selectedPlace.category}
+                  </span>
+                  <h3 className="text-lg font-black text-white mt-2">{selectedPlace.name}</h3>
+                  <p className="text-xs text-[#9CA3AF] mt-1 leading-relaxed">{selectedPlace.description}</p>
+                </div>
 
-          <div className="flex items-center gap-2 pt-1">
-            <button
-              onClick={() => {
-                alert(`Accepted meet-up request at ${activeNotification.location}! Walking directions loaded.`);
-                setRouteDestination(activeNotification.location);
-                setActiveNotification(null);
-                handleCalculateRoute();
-              }}
-              className="flex-1 py-2 rounded-xl bg-[#F5C518] hover:bg-[#D4A017] text-[#0B0D11] font-bold text-xs flex items-center justify-center gap-1.5"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Accept & Route</span>
-            </button>
-            <button
-              onClick={() => setActiveNotification(null)}
-              className="px-3 py-2 rounded-xl bg-[#2A2E35] text-[#9CA3AF] hover:text-white text-xs font-semibold"
-            >
-              Dismiss
-            </button>
+                <div className="p-3 rounded-xl bg-[#0B0D11] border border-[#2A2E35] space-y-1.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[#D1D5DB]">
+                      <strong className="text-white">Coordinates:</strong>{' '}
+                      <span className="font-mono text-[#F5C518]">
+                        {selectedPlace.latitude.toFixed(5)}, {selectedPlace.longitude.toFixed(5)}
+                      </span>
+                    </p>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded font-semibold border ${
+                        selectedPlace.coordinateAccuracy === 'verified-coordinates'
+                          ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                          : selectedPlace.coordinateAccuracy === 'unverified'
+                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                          : 'bg-[#141821] text-[#9CA3AF] border-[#2A2E35]'
+                      }`}
+                    >
+                      {selectedPlace.coordinateAccuracy === 'verified-coordinates'
+                        ? 'Verified Coordinates'
+                        : selectedPlace.coordinateAccuracy === 'unverified'
+                        ? 'Directory Only (Unverified)'
+                        : 'Campus Centroid (Approx.)'}
+                    </span>
+                  </div>
+                  <p className="text-[#D1D5DB]">
+                    <strong className="text-white">Hours:</strong> {selectedPlace.openingHours}
+                  </p>
+                  {selectedPlace.accessibility && (
+                    <p className="text-emerald-300 flex items-center gap-1.5">
+                      <Accessibility className="w-3.5 h-3.5 shrink-0" /> {selectedPlace.accessibility}
+                    </p>
+                  )}
+                </div>
+
+                {selectedPlace.facilities.length > 0 && (
+                  <div>
+                    <p className="text-[11px] font-bold uppercase text-[#9CA3AF] mb-1.5">Facilities</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedPlace.facilities.map((f) => (
+                        <span key={f} className="px-2 py-0.5 rounded bg-[#0B0D11] border border-[#2A2E35] text-[11px] text-[#D1D5DB]">
+                          {f}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-2">
+                  <a
+                    href={buildGoogleMapsDirectionsUrl({
+                      origin: activeOriginForUrl,
+                      destination: { latitude: selectedPlace.latitude, longitude: selectedPlace.longitude },
+                      travelMode,
+                    })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleTrackDirectionsOpen}
+                    className="w-full py-2.5 px-4 rounded-xl bg-[#F5C518] hover:bg-[#D4A017] text-[#0B0D11] font-bold text-xs flex items-center justify-center gap-2"
+                  >
+                    <Navigation className="w-4 h-4" />
+                    Get Directions in Google Maps
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <a
+                      href={buildGoogleMapsSearchUrl(`${selectedPlace.name}, ${university?.name || ''}`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2 px-3 rounded-xl bg-[#0B0D11] border border-[#2A2E35] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                    >
+                      <MapPin className="w-3.5 h-3.5 text-[#F5C518]" /> Open Place
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => handleCopyPlace(selectedPlace)}
+                      className="py-2 px-3 rounded-xl bg-[#0B0D11] border border-[#2A2E35] text-[#D1D5DB] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" /> Share Place
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}
 
-      {/* Student Self-Locator & Meet-Up Notification Generator Bar */}
-      <div className="p-5 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-4">
-        <div className="flex items-center justify-between border-b border-[#2A2E35] pb-3">
-          <div className="flex items-center gap-2">
-            <User className="w-4 h-4 text-[#F5C518]" />
-            <h3 className="text-sm font-bold text-white">Student Self-Locator & Campus Meet-up</h3>
-          </div>
-          <span className="text-[11px] font-mono text-emerald-400 font-bold bg-emerald-500/10 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
-            Reg Number Identity Active
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          {/* My Identity & Current Location Pin */}
-          <div className="p-4 rounded-xl bg-[#0B0D11] border border-[#2A2E35] space-y-3">
-            <h4 className="text-xs font-bold text-[#F5C518] flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5" /> Pin My Current Location
-            </h4>
-
-            <div>
-              <label className="block text-[#9CA3AF] mb-1 font-semibold">My Registration Number</label>
-              <input
-                type="text"
-                value={studentRegNumber}
-                onChange={(e) => setStudentRegNumber(e.target.value)}
-                placeholder="e.g. U22CS1045"
-                className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-mono font-bold focus:outline-none focus:border-[#F5C518]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[#9CA3AF] mb-1 font-semibold">My Current Campus Location</label>
-              <select
-                value={myLocationBuilding}
-                onChange={(e) => setMyLocationBuilding(e.target.value)}
-                className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-semibold focus:outline-none"
-              >
-                {buildings.map(b => (
-                  <option key={b.id} value={b.name}>[{b.category}] {b.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <button
-              onClick={() => {
-                setIsLocationPinned(true);
-                setRouteOrigin(myLocationBuilding);
-                alert(`Location pinned! Student ${studentRegNumber} is now broadcasted at ${myLocationBuilding}.`);
-              }}
-              className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-500/20"
-            >
-              <MapPin className="w-3.5 h-3.5" />
-              <span>{isLocationPinned ? '✓ Location Pinned on Campus Map' : 'Pin My Location on Map'}</span>
-            </button>
-          </div>
-
-          {/* Send Meet-Up Notification Popup Request */}
-          <div className="p-4 rounded-xl bg-[#0B0D11] border border-blue-500/30 space-y-3">
-            <h4 className="text-xs font-bold text-blue-400 flex items-center gap-1.5">
-              <Send className="w-3.5 h-3.5" /> Send Meet-up Notification Popup
-            </h4>
-
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-[#9CA3AF] mb-1 font-semibold">Target Student Reg No</label>
-                <input
-                  type="text"
-                  value={targetRegNumber}
-                  onChange={(e) => setTargetRegNumber(e.target.value)}
-                  placeholder="e.g. U22CS1012"
-                  className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-mono focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[#9CA3AF] mb-1 font-semibold">Meet-up Facility</label>
-                <select
-                  value={meetupBuilding}
-                  onChange={(e) => setMeetupBuilding(e.target.value)}
-                  className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white font-semibold focus:outline-none"
-                >
-                  {buildings.map(b => (
-                    <option key={b.id} value={b.name}>{b.name}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[#9CA3AF] mb-1 font-semibold">Meet-Up Message</label>
-              <input
-                type="text"
-                value={meetupMessage}
-                onChange={(e) => setMeetupMessage(e.target.value)}
-                placeholder="e.g. Meet me for study group"
-                className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white focus:outline-none"
-              />
-            </div>
-
-            <button
-              onClick={() => {
-                setActiveNotification({
-                  fromReg: studentRegNumber,
-                  fromName: user?.name || 'Alex Vance',
-                  location: meetupBuilding,
-                  message: meetupMessage,
-                  timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                });
-              }}
-              className="w-full py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-blue-500/20"
-            >
-              <Bell className="w-3.5 h-3.5" />
-              <span>Trigger Meet-up Popup Notification</span>
-            </button>
-          </div>
-        </div>
-      </div>
-      <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-5 rounded-2xl bg-[#141821] border border-[#2A2E35]">
-        <div className="flex items-center gap-3.5">
-          <div className="p-3 rounded-xl bg-blue-500/15 text-blue-400 border border-blue-500/30">
-            <Map className="w-6 h-6" />
-          </div>
+      {/* TAB 2: DEDICATED GOOGLE MAPS DIRECTIONS PLANNER */}
+      {subTab === 'directions' && (
+        <div className="p-6 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-5">
           <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-xl font-extrabold text-white">Campus AI Navigator</h2>
-              <span className="text-[10px] bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full font-bold">
-                Interactive Map & Routes
-              </span>
-            </div>
-            <p className="text-xs text-[#9CA3AF]">
-              Explore campus buildings, live room occupancy, department lookup, and walking directions.
+            <h3 className="text-base font-bold text-white flex items-center gap-2">
+              <Compass className="w-5 h-5 text-[#F5C518]" /> Real Google Maps Route Builder
+            </h3>
+            <p className="text-xs text-[#9CA3AF] mt-1">
+              Build an official Google Maps route using live device GPS (with permission) or any manual campus origin, and launch directly in Google Maps on mobile or desktop.
             </p>
           </div>
-        </div>
-      </div>
 
-      {/* AI Campus Guide Search Bar */}
-      <div className="p-4 rounded-2xl bg-[#141821] border border-blue-500/30 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#F5C518]">
-          <Bot className="w-4 h-4" />
-          <span>Ask Gemma 4 Campus Navigator</span>
-        </div>
-
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={aiNavQuery}
-            onChange={(e) => setAiNavQuery(e.target.value)}
-            placeholder="e.g., Where is the quietest study room open after 8 PM near the food court?"
-            className="flex-1 bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500"
-          />
-          <button
-            onClick={handleAskAiNavigator}
-            disabled={isAiNavLoading || !aiNavQuery}
-            className="px-4 py-2 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs flex items-center gap-1.5 transition-all disabled:opacity-50"
-          >
-            {isAiNavLoading ? 'Searching...' : 'Find Location'}
-          </button>
-        </div>
-
-        {aiNavResponse && (
-          <div className="p-3 rounded-xl bg-[#0B0D11] border border-blue-500/30 text-xs text-blue-300 leading-relaxed">
-            {aiNavResponse}
-          </div>
-        )}
-      </div>
-
-      {/* Main Grid: Walking Route Directions + Building Directory */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Walking Route Directions & ABU Facility Explorer (2 Cols) */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="p-5 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-4">
-            <div className="flex items-center justify-between border-b border-[#2A2E35] pb-3">
-              <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                <Footprints className="w-4 h-4 text-[#F5C518]" />
-                ABU Zaria Walking Route Directions
-              </h3>
-              <span className="text-[11px] font-mono text-[#F5C518] font-bold">
-                ABU Samaru & Kongo Campus Facilities ({buildings.length})
-              </span>
-            </div>
-
-            {/* Walking Directions Route Planner */}
-            <div className="p-4 rounded-xl bg-[#0B0D11] border border-[#2A2E35] space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div>
-                  <label className="block text-[#9CA3AF] mb-1 font-semibold flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-emerald-400" /> Origin Facility (Hostel / Dept)
-                  </label>
-                  <select
-                    value={routeOrigin}
-                    onChange={(e) => setRouteOrigin(e.target.value)}
-                    className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500 font-semibold"
-                  >
-                    {buildings.map(b => (
-                      <option key={b.id} value={b.name}>[{b.category}] {b.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-[#9CA3AF] mb-1 font-semibold flex items-center gap-1">
-                    <Navigation className="w-3.5 h-3.5 text-blue-400" /> Destination Facility
-                  </label>
-                  <select
-                    value={routeDestination}
-                    onChange={(e) => setRouteDestination(e.target.value)}
-                    className="w-full bg-[#141821] border border-[#2A2E35] rounded-xl px-3 py-2 text-white focus:outline-none focus:border-blue-500 font-semibold"
-                  >
-                    {buildings.map(b => (
-                      <option key={b.id} value={b.name}>[{b.category}] {b.name}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <button
-                onClick={handleCalculateRoute}
-                className="w-full py-2.5 rounded-xl bg-blue-500 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md shadow-blue-500/20"
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div className="space-y-2">
+              <label className="font-bold text-[#D1D5DB]">Starting Point (Origin)</label>
+              <select
+                value={originPlaceId}
+                onChange={(e) => setOriginPlaceId(e.target.value)}
+                className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2.5 text-white"
               >
-                <Navigation className="w-4 h-4" />
-                Calculate ABU Campus Walking Directions
-              </button>
-
-              {calculatedRoute && (
-                <div className="p-4 rounded-xl bg-[#141821] border border-blue-500/30 text-xs space-y-3">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 text-blue-300 font-bold border-b border-[#2A2E35] pb-2">
-                    <span className="text-sm text-white">{calculatedRoute.from} ➔ {calculatedRoute.to}</span>
-                    <span className="font-mono text-emerald-400 text-xs">
-                      {calculatedRoute.walkingMinutes} min walk ({calculatedRoute.distanceMeters} meters)
-                    </span>
-                  </div>
-                  <div className="space-y-2 text-[#9CA3AF] text-xs">
-                    {calculatedRoute.steps.map((step, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5">
-                        <span className="font-bold text-[#F5C518] bg-[#0B0D11] border border-[#2A2E35] w-5 h-5 rounded-full flex items-center justify-center text-[10px] shrink-0 mt-0.5">
-                          {idx + 1}
-                        </span>
-                        <span className="leading-relaxed text-white">{step}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
+                <option value="gps">Current Device GPS Location</option>
+                <option value="manual">Enter Manual Origin / Address</option>
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} ({l.code})
+                  </option>
+                ))}
+              </select>
+              {originPlaceId === 'gps' && (
+                <button
+                  type="button"
+                  onClick={requestDeviceGps}
+                  className="px-3 py-1.5 rounded-lg bg-[#0B0D11] border border-[#F5C518]/30 text-[#F5C518] font-semibold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <LocateFixed className="w-3.5 h-3.5" /> Refresh Device GPS
+                </button>
               )}
-            </div>
-
-            {/* Quick Facility Grid Selectors */}
-            <div className="space-y-2 pt-2">
-              <h4 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">
-                All ABU Hostels, Departments & Libraries Directory
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-80 overflow-y-auto pr-1">
-                {filteredBuildings.map((bld) => {
-                  const isSelected = selectedBuilding?.id === bld.id;
-                  return (
-                    <div
-                      key={bld.id}
-                      onClick={() => handleSelectBuilding(bld)}
-                      className={`p-3 rounded-xl border cursor-pointer transition-all ${
-                        isSelected
-                          ? 'bg-[#0B0D11] border-[#F5C518] shadow-md shadow-[#F5C518]/10'
-                          : 'bg-[#0B0D11]/60 border-[#2A2E35] hover:bg-[#0B0D11]'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] bg-[#F5C518]/20 text-[#F5C518] font-mono px-1.5 py-0.2 rounded font-bold">
-                          {bld.code}
-                        </span>
-                        <span className={`text-[9px] px-1.5 py-0.2 rounded-full border ${getOccupancyBadge(bld.occupancyStatus)}`}>
-                          {bld.category}
-                        </span>
-                      </div>
-                      <div className="text-xs font-bold text-white line-clamp-1">{bld.name}</div>
-                      <div className="text-[10px] text-[#9CA3AF] line-clamp-1 mt-0.5">
-                        {bld.departments.join(', ')}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Building Detail & Directory Sidebar (1 Col) */}
-        <div className="space-y-4">
-          {/* Selected Building Details */}
-          {selectedBuilding && (
-            <div className="p-5 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-4 animate-in fade-in">
-              {selectedBuilding.image && (
-                <img
-                  src={selectedBuilding.image}
-                  alt={selectedBuilding.name}
-                  className="w-full h-36 rounded-xl object-cover border border-[#2A2E35]"
+              {originPlaceId === 'manual' && (
+                <input
+                  value={manualOriginText}
+                  onChange={(e) => setManualOriginText(e.target.value)}
+                  placeholder="Enter street, gate, or landmark..."
+                  className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white"
                 />
               )}
-
-              <div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] bg-[#F5C518]/15 text-[#F5C518] px-2 py-0.5 rounded font-bold uppercase">
-                    {selectedBuilding.category}
-                  </span>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full border ${getOccupancyBadge(selectedBuilding.occupancyStatus)}`}>
-                    Occupancy: {selectedBuilding.occupancyStatus}
-                  </span>
-                </div>
-                <h3 className="text-base font-bold text-white mt-1.5">{selectedBuilding.name}</h3>
-                <p className="text-xs text-[#9CA3AF] mt-1 leading-relaxed">{selectedBuilding.description}</p>
-              </div>
-
-              <div className="p-3 rounded-xl bg-[#0B0D11] border border-[#2A2E35] text-xs space-y-2">
-                <div className="flex items-center gap-2 text-[#F5C518]">
-                  <Clock className="w-4 h-4 shrink-0" />
-                  <span className="font-semibold">{selectedBuilding.openingHours}</span>
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-bold text-[#9CA3AF] mb-2 uppercase tracking-wider">Departments Inside</h4>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedBuilding.departments.map((dept, i) => (
-                    <span key={i} className="text-[11px] bg-[#0B0D11] text-white px-2.5 py-1 rounded-lg border border-[#2A2E35]">
-                      {dept}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <h4 className="text-xs font-bold text-[#9CA3AF] mb-2 uppercase tracking-wider">Facilities</h4>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedBuilding.facilities.map((fac, i) => (
-                    <span key={i} className="text-[11px] bg-[#2A2E35] text-[#F5C518] px-2.5 py-1 rounded-lg">
-                      • {fac}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              {/* Redirection link to open Google Maps */}
-              <a
-                href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedBuilding.name}, Ahmadu Bello University, Zaria, Nigeria`)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full py-2.5 rounded-xl bg-[#2A2E35] hover:bg-[#343A42] text-[#F5C518] font-bold text-xs flex items-center justify-center gap-2 transition-all border border-[#F5C518]/30 shadow-md"
-              >
-                <ExternalLink className="w-4 h-4" />
-                <span>Open Location in Google Maps</span>
-              </a>
+              {gpsNotice && <p className="text-[11px] text-[#9CA3AF]">{gpsNotice}</p>}
             </div>
-          )}
 
-          {/* Directory Filter */}
-          <div className="p-4 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-3">
-            <h4 className="text-xs font-bold text-[#9CA3AF] uppercase tracking-wider">Directory Filter</h4>
-            <div className="grid grid-cols-2 gap-1.5 text-xs">
-              {['All', 'Lecture', 'Library', 'Hostel', 'Food', 'Recreation'].map((cat) => (
+            <div className="space-y-2">
+              <label className="font-bold text-[#D1D5DB]">Destination</label>
+              <select
+                value={destPlaceId}
+                onChange={(e) => {
+                  setDestPlaceId(e.target.value);
+                  setCustomDestQuery('');
+                }}
+                className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2.5 text-white"
+              >
+                {locations.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name} ({l.code}) — {l.category}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={customDestQuery}
+                onChange={(e) => setCustomDestQuery(e.target.value)}
+                placeholder="Or type any custom off-campus / Google Maps place..."
+                className="w-full bg-[#0B0D11] border border-[#2A2E35] rounded-xl px-3 py-2 text-white"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-[#2A2E35]">
+            <div className="flex flex-wrap gap-2">
+              {(['walking', 'driving', 'bicycling', 'transit'] as TravelMode[]).map((mode) => (
                 <button
-                  key={cat}
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    selectedCategory === cat
-                      ? 'bg-[#F5C518] text-[#0B0D11] font-bold'
-                      : 'bg-[#0B0D11] text-[#9CA3AF] hover:text-white border border-[#2A2E35]'
+                  type="button"
+                  key={mode}
+                  onClick={() => setTravelMode(mode)}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
+                    travelMode === mode
+                      ? 'bg-[#F5C518] text-[#0B0D11]'
+                      : 'bg-[#0B0D11] border border-[#2A2E35] text-[#9CA3AF] hover:text-white'
                   }`}
                 >
-                  {cat}
+                  {mode}
                 </button>
               ))}
             </div>
+
+            {routeMetrics && (
+              <div className="text-xs font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg">
+                Straight-line Haversine: {routeMetrics.meters} m (~{routeMetrics.minutes} min {travelMode})
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <a
+              href={googleDirectionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={handleTrackDirectionsOpen}
+              className="px-6 py-3 rounded-xl bg-[#F5C518] hover:bg-[#D4A017] text-[#0B0D11] font-bold text-sm flex items-center gap-2"
+            >
+              <Navigation className="w-4 h-4" />
+              Launch Turn-by-Turn in Google Maps
+              <ExternalLink className="w-4 h-4" />
+            </a>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 3: TWO-WAY LOCATE A FRIEND */}
+      {subTab === 'friends' && (
+        <LocateFriendPanel user={user} university={university} onUserUpdate={onUserUpdate} />
+      )}
+
+      {/* TAB 4: ADMIN PLACE MANAGER */}
+      {subTab === 'admin-map' && user.role === 'admin' && (
+        <AdminCampusMapManager university={university} locations={locations} onRefresh={loadLocations} />
+      )}
     </div>
   );
 };

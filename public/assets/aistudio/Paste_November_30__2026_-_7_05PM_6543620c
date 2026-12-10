@@ -1,0 +1,945 @@
+# CAMPUS ECOSYSTEM — UNIVERSAL AI CAMPUS PLATFORM
+## Complete Codebase Upgrade, Bug Fixes, Google Maps Integration, Two-Way Friend Location Sharing and Open-Source AI Expansion
+
+You are working on my existing Campus Ecosystem project.
+
+Your responsibility is to upgrade the existing application into a production-minded, universal, offline-first, open-source AI campus platform suitable for universities worldwide.
+
+This is an upgrade to an existing project, NOT a request to build a new application from scratch.
+
+IMPORTANT: Inspect the entire existing codebase before changing anything. Understand the current architecture, components, routing, styles, state management, data models, local database, AI services and existing functionality.
+
+Do not remove working features simply because you prefer a different implementation.
+
+==================================================
+1. PRODUCT VISION
+==================================================
+
+Product name: Campus Ecosystem
+
+New positioning:
+Universal AI Campus Companion.
+
+Mission:
+Make university life, learning, campus navigation and access to academic information easier through accessible, privacy-conscious and open-source AI.
+
+The application must work for:
+- Universities in Nigeria.
+- Universities in other African countries.
+- Universities worldwide.
+- Different university sizes and campus structures.
+- Students, lecturers, campus staff and administrators.
+
+ABU Zaria should remain the initial configured university and pilot environment, but the architecture must not be hardcoded around ABU.
+
+A new university must be able to configure its identity, campus map, departments, facilities, academic information, announcements and AI knowledge base without requiring developers to rewrite the application.
+
+==================================================
+2. PRESERVE THE EXISTING APPLICATION
+==================================================
+
+Preserve the existing:
+- React and Vite architecture.
+- TypeScript implementation.
+- Tailwind CSS styling.
+- Existing navigation and page structure.
+- Existing animations and interactions.
+- Existing visual identity and responsive layouts.
+- Learn to Earn module.
+- Campus Pulse module.
+- Campus Navigator module.
+- Campus Adviser module.
+- Admin functionality.
+- Existing student features.
+- Existing lecture notes, quizzes and campus knowledge functionality.
+- Existing local database and useful records.
+
+Do not redesign the entire application unnecessarily.
+
+Improve the existing UI consistently. Keep the existing dark Obsidian and Cyber Gold visual direction where it is already established.
+
+Use a consistent design system, responsive layouts, clear loading states, useful empty states, accessible forms and proper error handling.
+
+==================================================
+3. FIX THE EXISTING TECHNICAL PROBLEMS
+==================================================
+
+Conduct a full audit before implementation.
+
+A. AI ENGINE TRUTHFULNESS
+
+The current project has Ollama/Gemma configuration, a Python model server and fallback responses.
+
+Fix the architecture so that:
+- Real AI responses are clearly distinguished from simulated fallback responses.
+- The application never reports that Gemma is running when no model is available.
+- The user can see which AI engine is actually responding.
+- AI service failures produce helpful error messages.
+- Fallback mode is clearly labelled.
+- Model health is checked before attempting inference.
+- The application can recover when the local model server becomes available again.
+
+Recommended AI status states:
+1. Local AI Online.
+2. External AI Available.
+3. Offline Knowledge Mode.
+4. AI Temporarily Unavailable.
+
+Never fabricate successful AI responses or model status.
+
+B. PRIVACY AND SECURITY
+
+Review all user authentication, local storage and AI data processing.
+
+Fix the following:
+- Never store plaintext passwords.
+- Remove insecure default administrator credentials.
+- Never expose API keys in frontend code.
+- Never send private student documents to an external AI service without informed consent.
+- Do not silently send user information to Gemini or another cloud provider.
+- Use secure authentication and server-side authorization where accounts are involved.
+- Protect administrative functionality.
+- Validate and sanitize user input.
+- Apply appropriate rate limiting to server endpoints.
+- Prevent unauthorized access to other users' records.
+- Provide clear data export and account deletion functionality.
+- Add clear privacy and consent settings.
+
+For local-only or offline mode, sensitive information should remain on the user's device wherever technically possible.
+
+C. OFFLINE-FIRST FUNCTIONALITY
+
+Implement proper Progressive Web App functionality.
+
+Add:
+- Web app manifest.
+- Service worker.
+- Application shell caching.
+- Offline page and offline indicators.
+- IndexedDB persistence.
+- Cached campus information.
+- Cached learning materials.
+- Safe background synchronization when internet returns.
+- Retry handling for failed synchronization.
+- Conflict handling for records changed on multiple devices.
+
+Do not claim that a feature is offline-compatible until it has been tested without internet access.
+
+D. UNIVERSITY KNOWLEDGE ACCURACY
+
+Review the existing ABU knowledge base.
+
+Add:
+- Source attribution.
+- Document title.
+- University or institution.
+- Date published.
+- Last verified date.
+- Academic session.
+- Expiration or review status.
+- Document version.
+
+The AI must answer from verified university information when possible.
+
+If a document is outdated, say so.
+
+If information is unavailable, say that it cannot be verified instead of inventing an answer.
+
+==================================================
+4. MAKE CAMPUS ECOSYSTEM UNIVERSAL
+==================================================
+
+This is one of the most important upgrades.
+
+Create a configurable Multi-University Architecture.
+
+A. UNIVERSITY REGISTRATION AND SETUP
+
+Allow an authorized administrator to create or configure a university.
+
+Each university should have:
+- University name.
+- Official abbreviation.
+- Logo.
+- University email domain, where applicable.
+- Country.
+- State or region.
+- City.
+- Main campus address.
+- Time zone.
+- Currency.
+- Academic calendar.
+- Departments.
+- Faculties.
+- Courses.
+- Campus facilities.
+- Campus map configuration.
+- University contact information.
+- Official website.
+- Official announcement sources.
+
+B. UNIVERSITY ISOLATION
+
+Every university-specific record must belong to a university identifier.
+
+Examples:
+- Students.
+- Lecturers.
+- Departments.
+- Announcements.
+- Campus locations.
+- Knowledge documents.
+- Academic calendars.
+- Events.
+- Complaints.
+- Campus services.
+
+Users from one university must not access private information belonging to another university.
+
+Implement proper authorization and tenant isolation on the backend, not just frontend filtering.
+
+C. CONFIGURABLE CAMPUS INFORMATION
+
+Allow administrators to upload and manage:
+- Student handbooks.
+- Academic calendars.
+- Examination timetables.
+- Registration guides.
+- Department information.
+- Course materials.
+- Campus maps.
+- Hostel information.
+- Library information.
+- Official policies.
+- Frequently asked questions.
+
+The AI should retrieve information from the correct university's knowledge base.
+
+D. UNIVERSITY ONBOARDING
+
+Create a setup wizard for new institutions.
+
+An authorized administrator should be able to:
+1. Register a university.
+2. Configure university details.
+3. Upload the university logo.
+4. Add departments and faculties.
+5. Add campus locations.
+6. Import university documents.
+7. Configure the campus map.
+8. Invite administrators.
+9. Activate the university environment.
+
+Do not require code changes to onboard another university.
+
+==================================================
+5. GOOGLE MAPS INTEGRATION — CAMPUS NAVIGATOR
+==================================================
+
+Upgrade Campus Navigator into a complete campus navigation and location assistant.
+
+The navigator must synchronize with Google Maps and open Google Maps directly when a user requests external navigation.
+
+A. GOOGLE MAPS DESTINATION SEARCH
+
+Allow users to:
+- Search for campus buildings.
+- Search for lecture halls.
+- Search for departments.
+- Search for hostels.
+- Search for libraries.
+- Search for laboratories.
+- Search for hospitals and clinics.
+- Search for cafeterias.
+- Search for administrative offices.
+- Search for gates and entrances.
+- Search for any manually entered destination.
+
+University administrators should be able to add and edit campus-specific locations.
+
+Each location should support:
+- Name.
+- Description.
+- University ID.
+- Category.
+- Latitude.
+- Longitude.
+- Address.
+- Building or block.
+- Floor or room where applicable.
+- Opening hours if relevant.
+- Accessibility information.
+- Optional contact information.
+
+B. OPEN GOOGLE MAPS DIRECTLY
+
+Every destination should have a clear "Open in Google Maps" action.
+
+Use Google Maps URLs rather than embedding a browser-only map as the sole navigation option.
+
+For directions, construct a properly encoded Google Maps Directions URL using the destination and, where permission is granted, the user's current coordinates.
+
+Example URL pattern:
+
+https://www.google.com/maps/dir/?api=1&destination=DESTINATION&travelmode=walking
+
+Support:
+- Walking.
+- Driving.
+- Cycling where supported.
+- Public transport where supported.
+
+Use the official Google Maps URL format.
+
+When the user clicks the action:
+- Open Google Maps directly using the host operating system's normal URL handling.
+- Allow Google Maps app handoff on supported mobile devices.
+- Fall back to Google Maps in the browser.
+- Do not claim navigation has started until the external application is actually opened.
+
+C. CURRENT LOCATION
+
+Request browser location permission only when needed.
+
+Explain why location is needed.
+
+Support:
+- Current location.
+- Manual location entry.
+- University location selection.
+- Map pin selection.
+- Latitude and longitude where appropriate.
+
+If permission is denied, do not block the entire navigator.
+
+Provide a manual alternative.
+
+D. CAMPUS PLACES
+
+Create a useful campus directory with:
+- Search.
+- Filters by category.
+- Recently viewed places.
+- Favourites.
+- Nearby facilities, when location permission is available.
+- Place descriptions.
+- Open in Google Maps.
+- Share place with a friend.
+
+E. ADMIN CAMPUS MAP MANAGEMENT
+
+Allow authorized university administrators to:
+- Add campus places.
+- Edit coordinates.
+- Delete incorrect locations.
+- Import locations in bulk.
+- Organize places by category.
+- Mark important landmarks.
+- Upload location images.
+- Verify location accuracy.
+
+==================================================
+6. TWO-WAY LOCATE A FRIEND SYSTEM
+==================================================
+
+This is a major feature.
+
+Upgrade the existing Locate a Friend functionality into a consent-based, two-way Campus Friend Locator.
+
+The goal is to let two students or friends find each other around campus without exposing their locations publicly.
+
+IMPORTANT SAFETY REQUIREMENT:
+
+Location sharing must always be voluntary, visible, revocable and time-limited.
+
+Never track a person secretly.
+
+Never allow an administrator or another user to secretly access someone's live location.
+
+A. TWO-WAY FRIEND CONNECTION
+
+Allow users to:
+- Search for a friend by username, university email or approved student identifier.
+- Send a location-sharing request.
+- Receive a location-sharing request.
+- Accept or reject requests.
+- Start a mutual location-sharing session.
+- End a session at any time.
+
+Both people must have an obvious indication when sharing is active.
+
+B. LOCATION SHARING SESSION
+
+When both users consent:
+- Each user can choose to share their current location.
+- Both users can see the other person's shared location.
+- Both users can see the location description.
+- Each person can request updated location information.
+- Each person can stop sharing immediately.
+
+Provide sharing duration options:
+- 15 minutes.
+- 30 minutes.
+- 1 hour.
+- Until manually stopped.
+
+The default should be 30 minutes.
+
+Automatically expire the session.
+
+Do not keep collecting GPS coordinates after a session ends.
+
+C. SHARE A FULL LOCATION DESCRIPTION
+
+This is especially important.
+
+Allow a user to describe their location in detail so that another person can find them.
+
+Create a form with the following fields:
+
+1. Location title.
+   Example: "Waiting near the main library."
+
+2. University or campus.
+
+3. Building or landmark.
+   Example: "University Library."
+
+4. Specific area.
+   Example: "Main entrance, beside the security desk."
+
+5. Floor or room.
+   Optional.
+
+6. Nearby landmark.
+   Example: "Opposite the student centre."
+
+7. Additional directions.
+   A full free-text description.
+
+8. Optional live location pin.
+   User can attach GPS coordinates if they want.
+
+9. Optional photo.
+   For example, a picture of a nearby building or landmark. Warn users not to upload images containing sensitive information.
+
+10. Sharing duration.
+
+Show a preview before publishing the location.
+
+The location description must be understandable and usable even if the user does not share GPS coordinates.
+
+D. BOTH DIRECTIONS
+
+Implement the system for both people.
+
+Example:
+
+Student A wants to meet Student B.
+
+- Student A sends a request.
+- Student B accepts.
+- Student A shares: "I am beside the main library entrance, close to the security desk."
+- Student B can see the description and optionally open the map.
+- Student B can also share their own location with Student A.
+- Student A can then find Student B.
+- Both can share their own descriptions and map pins.
+- Either person can end sharing.
+
+Do not make one person permanently dependent on the other to provide their location.
+
+E. LIVE MAP AND DIRECTIONS
+
+Where both users have chosen to share GPS locations:
+- Show their locations on a map.
+- Display each person's name or chosen display name.
+- Show the last updated time.
+- Indicate whether the location is live or stale.
+- Provide a "Get Directions" button.
+- Open Google Maps with the selected friend's shared coordinates as the destination.
+
+If only a text description is available:
+- Show the description prominently.
+- Show campus and landmark information.
+- Provide a "Copy Location Details" action.
+- Provide an optional map search based on the landmark.
+
+Do not pretend a text description is a precise GPS location.
+
+F. LOCATION PRIVACY CONTROLS
+
+Create a dedicated privacy panel.
+
+Users must be able to:
+- See who can currently see their location.
+- See active sharing sessions.
+- Stop sharing.
+- Revoke an individual person's access.
+- Disable new location requests.
+- Choose whether to share precise or approximate location.
+- Delete their previous location descriptions.
+- Control notification preferences.
+
+Only authenticated, authorized participants should be able to read an active sharing session.
+
+Protect location records with strict server-side access rules.
+
+Do not expose coordinates in public profiles, search results or public campus feeds.
+
+Do not store a continuous history of people's movements.
+
+==================================================
+7. IMPROVE THE FOUR MAIN CAMPUS MODULES
+==================================================
+
+A. LEARN TO EARN — AI LEARNING COMPANION
+
+Improve the existing module.
+
+Add:
+- AI tutor.
+- Lecture document upload.
+- Document-based question answering.
+- Automatic quiz generation.
+- Flashcards.
+- Revision timetable.
+- Study goals.
+- Progress tracking.
+- Topic explanations.
+- Practice examinations.
+- Academic resource recommendations.
+
+Students should be able to use local AI models for learning without requiring a paid commercial API.
+
+Where AI cannot answer from a document, it must explain the limitation.
+
+B. CAMPUS PULSE — INTELLIGENT CAMPUS INFORMATION
+
+Add:
+- Official university announcements.
+- Academic calendar.
+- Upcoming campus events.
+- Examination notices.
+- Scholarship announcements.
+- Internship opportunities.
+- Student community updates.
+- Verified campus alerts.
+- AI-powered announcement summaries.
+- Searchable historical announcements.
+
+Only authorized university administrators should publish official announcements.
+
+Clearly distinguish official announcements from student-submitted posts.
+
+C. CAMPUS NAVIGATOR
+
+Implement all Google Maps and two-way friend location features described above.
+
+Also add:
+- Campus place directory.
+- Favourite places.
+- Recent destinations.
+- Accessibility information.
+- Share a destination.
+- Campus directions.
+- Nearby facilities.
+
+D. CAMPUS ADVISER
+
+Upgrade it into a personal student assistant.
+
+Add:
+- Academic planning.
+- Course and registration guidance.
+- Deadline reminders.
+- Study recommendations.
+- Scholarship guidance.
+- Career guidance.
+- Campus service recommendations.
+- University policy explanations.
+- Student support information.
+
+It must distinguish verified university information from general AI suggestions.
+
+Never present generated academic advice as an official university decision.
+
+==================================================
+8. ADDITIONAL IMPROVEMENTS I AUTHORIZE YOU TO MAKE
+==================================================
+
+Use your judgment to add the following if they are not already implemented.
+
+A. CAMPUS EVENTS AND CALENDAR
+
+A dedicated events area:
+- Academic events.
+- Student events.
+- Workshops.
+- Seminars.
+- Career fairs.
+- Examination dates.
+- Personal reminders.
+
+B. CAMPUS MARKETPLACE
+
+A moderated university marketplace where students can:
+- List books.
+- Sell study materials where legally permitted.
+- Advertise services.
+- List used electronics.
+- Find student accommodation.
+- Find student opportunities.
+
+Use appropriate reporting, moderation and safety controls.
+
+Do not introduce payment processing without a secure payment design.
+
+C. CAMPUS HELP DESK
+
+Students can:
+- Submit complaints.
+- Request assistance.
+- Track request status.
+- Contact relevant university departments.
+- Receive updates.
+
+Protect private complaints and sensitive information.
+
+D. STUDENT PROFILE
+
+Improve student profiles with:
+- Profile photo.
+- Display name.
+- University.
+- Department.
+- Faculty.
+- Level or academic year.
+- Skills and interests.
+- Optional biography.
+- Privacy settings.
+
+Never expose private academic or contact information by default.
+
+E. NOTIFICATIONS
+
+Implement a unified notification centre for:
+- Friend requests.
+- Location-sharing requests.
+- Location-sharing expiration.
+- Campus announcements.
+- Events.
+- Help desk updates.
+- Academic reminders.
+- Study reminders.
+
+Provide controls for notification preferences.
+
+==================================================
+9. OPEN-SOURCE AI AND SENTIENT FOUNDATION ALIGNMENT
+==================================================
+
+The platform should be designed as a genuine open-source public good.
+
+Technical priorities:
+
+- Open-weight models.
+- Local AI inference.
+- Offline-first functionality.
+- Efficient model quantisation.
+- Multilingual support.
+- Private document processing.
+- Reusable university knowledge engine.
+- Reusable campus navigation components.
+- Reusable university onboarding architecture.
+
+Keep Ollama/Gemma integration working where appropriate.
+
+Make the model provider configurable.
+
+Do not lock the entire application to one model provider.
+
+Document how developers can install the platform, configure an open model, load a university knowledge base and deploy their own university environment.
+
+Prepare:
+- README.
+- Installation guide.
+- Architecture documentation.
+- Environment configuration example.
+- API documentation.
+- Data model documentation.
+- Privacy documentation.
+- Contribution guide.
+- License file.
+- Automated tests.
+
+Do not publish secrets, real student data or private university documents in the public repository.
+
+==================================================
+10. DESIGN AND USER EXPERIENCE
+==================================================
+
+Keep the existing visual identity but improve consistency.
+
+Design direction:
+- Modern.
+- Clean.
+- Premium.
+- Student-friendly.
+- Mobile-first.
+- Accessible.
+- Fast.
+- Intuitive.
+
+Improve:
+- Dashboard hierarchy.
+- Navigation labels.
+- Search experience.
+- Cards.
+- Loading skeletons.
+- Empty states.
+- Error states.
+- Form validation.
+- Mobile navigation.
+- Notification centre.
+- Settings.
+- Profile.
+- Campus location cards.
+- Friend locator interface.
+
+The Locate a Friend interface should have:
+- Find Friends.
+- Incoming Requests.
+- Active Sharing.
+- Share My Location.
+- Describe My Location.
+- Open in Google Maps.
+- Stop Sharing.
+
+Make all controls functional. Do not create decorative buttons without actions.
+
+==================================================
+11. DATA MODEL AND ARCHITECTURE
+==================================================
+
+Review existing data models before changing them.
+
+Add or extend models for:
+
+University:
+- id
+- name
+- abbreviation
+- country
+- region
+- city
+- timezone
+- logo
+- settings
+
+CampusLocation:
+- id
+- universityId
+- name
+- description
+- category
+- latitude
+- longitude
+- address
+- building
+- accessibility
+- verifiedAt
+
+FriendConnection:
+- id
+- universityId
+- requesterId
+- recipientId
+- status
+- createdAt
+
+LocationSharingSession:
+- id
+- universityId
+- participantIds
+- sharingPreferences
+- expiresAt
+- status
+- createdAt
+- endedAt
+
+SharedLocation:
+- id
+- sessionId
+- userId
+- latitude
+- longitude
+- precision
+- description
+- landmark
+- updatedAt
+
+LocationDescription:
+- id
+- universityId
+- userId
+- title
+- building
+- specificArea
+- floorOrRoom
+- nearbyLandmark
+- directions
+- optionalCoordinates
+- expiresAt
+- createdAt
+
+Important:
+- Only session participants can read shared locations.
+- Users can update or delete their own location information.
+- Expired sessions cannot continue exposing location data.
+- Apply server-side authorization and database security rules.
+- Never trust universityId or userId supplied by an untrusted client without authorization checks.
+
+Adapt these models to the existing database instead of blindly duplicating existing tables or stores.
+
+==================================================
+12. TESTING AND QUALITY ASSURANCE
+==================================================
+
+After implementation:
+
+Run:
+- Dependency installation.
+- TypeScript checks.
+- Lint checks.
+- Production build.
+- Existing automated tests.
+- New feature tests.
+
+Test the following manually or with automated browser tests:
+
+UNIVERSAL PLATFORM
+- Create a new university.
+- Configure its campus.
+- Upload knowledge documents.
+- Confirm one university cannot access another university's private records.
+
+AI
+- Start with the local model online.
+- Stop the local model.
+- Confirm the application correctly shows unavailable or fallback status.
+- Test document-based answers.
+- Test privacy settings.
+- Confirm external AI is not used without consent.
+
+OFFLINE
+- Load the application online.
+- Disconnect the internet.
+- Reopen the application.
+- Confirm cached pages and saved content work.
+- Reconnect.
+- Confirm synchronization behaves safely.
+
+GOOGLE MAPS
+- Search for a campus location.
+- Open its Google Maps destination.
+- Request walking directions.
+- Test when location permission is denied.
+- Test manual destination entry.
+- Test the mobile Google Maps handoff where possible.
+
+LOCATE A FRIEND
+- Create two test users.
+- Send a friend request.
+- Accept and reject requests.
+- Start mutual location sharing.
+- Share a detailed text description.
+- Share GPS coordinates with permission.
+- Confirm both users can see each other's authorized information.
+- Confirm outsiders cannot see either person's location.
+- Stop sharing from either account.
+- Confirm location access ends immediately.
+- Test automatic session expiry.
+
+SECURITY
+- Test unauthorized API requests.
+- Test cross-university access attempts.
+- Test expired sessions.
+- Test malformed input.
+- Test account deletion and location deletion.
+- Check that secrets are not committed.
+
+Do not claim a test passed unless it was actually run.
+
+==================================================
+13. IMPLEMENTATION RULES
+==================================================
+
+Follow this exact process:
+
+PHASE 1 — AUDIT
+Inspect the full project and report:
+- Existing features.
+- Existing components.
+- Existing data models.
+- Existing API routes.
+- Existing AI integrations.
+- Existing security weaknesses.
+- Existing bugs.
+- Missing functionality.
+
+PHASE 2 — FOUNDATION
+Fix AI truthfulness, security, data handling and offline architecture.
+
+PHASE 3 — UNIVERSAL PLATFORM
+Implement university configuration, tenant isolation and onboarding.
+
+PHASE 4 — NAVIGATOR
+Implement Google Maps integration, campus directory and two-way friend location sharing.
+
+PHASE 5 — CAMPUS EXPERIENCE
+Upgrade the four existing modules and add the approved complementary features.
+
+PHASE 6 — TESTING
+Run the build and tests, fix errors and document the results.
+
+Do not stop after creating an implementation plan. Proceed to implementation.
+
+Do not replace working code unnecessarily.
+
+Do not remove existing data.
+
+Do not silently migrate or delete user records.
+
+Do not hardcode fake data as real university information.
+
+Do not invent GPS coordinates.
+
+Do not create fake AI functionality.
+
+Do not use secret tracking or location collection.
+
+If an external service requires an API key, provide a clear environment variable and setup guide. Never hardcode credentials.
+
+If Google Maps Platform APIs are used, configure the required API key securely and restrict it appropriately. Basic Google Maps Directions URL opening should not require a Maps API key.
+
+At the end, provide:
+1. A summary of what changed.
+2. A list of files created or modified.
+3. Features completed.
+4. Features requiring external API credentials.
+5. Database migrations and security rules changed.
+6. Tests actually executed and their results.
+7. Remaining limitations.
+8. Instructions for running the updated project.
+
+FINAL GOAL:
+
+Deliver a working, universal, privacy-conscious, offline-first, open-source AI campus platform.
+
+It must be useful at ABU Zaria but configurable for universities anywhere.
+
+Google Maps must open directly for navigation.
+
+Locate a Friend must work in both directions with explicit consent, full written location descriptions, optional GPS sharing, clear privacy controls and automatic expiry.
+
+Preserve the existing application and make the improvements real, functional and testable.
