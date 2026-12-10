@@ -33,10 +33,14 @@ import {
   buildGoogleMapsDirectionsUrl,
   buildGoogleMapsSearchUrl,
   calculateHaversineMeters,
+  toRoutesTravelMode,
   type TravelMode,
 } from '../../utils/maps';
 import { LocateFriendPanel } from './LocateFriendPanel';
 import { AdminCampusMapManager } from './AdminCampusMapManager';
+import { CampusGoogleMap, type CustomMapPin } from '../maps/CampusGoogleMap';
+import type { SelectedGooglePlace } from '../maps/CampusPlaceAutocomplete';
+import type { RouteDetails } from '../maps/RouteDisplay';
 
 interface CampusNavigatorModuleProps {
   user: UserProfile;
@@ -80,6 +84,12 @@ export const CampusNavigatorModule: React.FC<CampusNavigatorModuleProps> = ({
   const [customDestQuery, setCustomDestQuery] = useState<string>('');
   const [travelMode, setTravelMode] = useState<TravelMode>('walking');
   const [copiedMsg, setCopiedMsg] = useState<string>('');
+  const [searchedPlace, setSearchedPlace] = useState<SelectedGooglePlace | null>(null);
+  const [liveRouteDetails, setLiveRouteDetails] = useState<RouteDetails | null>(null);
+  const [liveRouteState, setLiveRouteState] = useState<{ loading: boolean; error: string | null }>({
+    loading: false,
+    error: null,
+  });
 
   const loadLocations = async () => {
     const list = await getCampusLocations(university?.id || user.universityId);
@@ -237,6 +247,63 @@ export const CampusNavigatorModule: React.FC<CampusNavigatorModuleProps> = ({
     if (updated) onUserUpdate(updated);
   };
 
+  const mapCenterLat = university?.mapConfig?.centerLat ?? locations[0]?.latitude ?? 11.1512;
+  const mapCenterLng = university?.mapConfig?.centerLng ?? locations[0]?.longitude ?? 7.6485;
+  const mapDefaultZoom = university?.mapConfig?.defaultZoom ?? 15;
+
+  const routeOriginForMap = useMemo<string | google.maps.LatLngLiteral | null>(() => {
+    if (!activeOriginForUrl) {
+      return { lat: mapCenterLat, lng: mapCenterLng };
+    }
+    if (typeof activeOriginForUrl === 'string') return activeOriginForUrl;
+    return { lat: activeOriginForUrl.latitude, lng: activeOriginForUrl.longitude };
+  }, [activeOriginForUrl, mapCenterLat, mapCenterLng]);
+
+  const routeDestForMap = useMemo<string | google.maps.LatLngLiteral | null>(() => {
+    if (customDestQuery.trim()) {
+      return `${customDestQuery.trim()}, ${university?.name || ''}`;
+    }
+    if (selectedDestinationPlace) {
+      return {
+        lat: selectedDestinationPlace.latitude,
+        lng: selectedDestinationPlace.longitude,
+      };
+    }
+    return null;
+  }, [customDestQuery, selectedDestinationPlace, university?.name]);
+
+  const directionsPins = useMemo<CustomMapPin[]>(() => {
+    const pins: CustomMapPin[] = [];
+    if (routeOriginForMap && typeof routeOriginForMap !== 'string') {
+      const originLoc = locations.find((l) => l.id === originPlaceId);
+      pins.push({
+        id: 'route-origin',
+        label: originPlaceId === 'gps' ? 'Your GPS Start' : originLoc?.name || 'Origin',
+        subtitle: 'Starting Point',
+        lat: routeOriginForMap.lat,
+        lng: routeOriginForMap.lng,
+        background: '#10B981',
+        borderColor: '#065F46',
+        glyphColor: '#FFFFFF',
+        glyphText: 'A',
+      });
+    }
+    if (routeDestForMap && typeof routeDestForMap !== 'string') {
+      pins.push({
+        id: 'route-dest',
+        label: selectedDestinationPlace?.name || 'Destination',
+        subtitle: selectedDestinationPlace?.code || 'Target Spot',
+        lat: routeDestForMap.lat,
+        lng: routeDestForMap.lng,
+        background: '#F5C518',
+        borderColor: '#0B0D11',
+        glyphColor: '#0B0D11',
+        glyphText: 'B',
+      });
+    }
+    return pins;
+  }, [routeOriginForMap, routeDestForMap, originPlaceId, locations, selectedDestinationPlace]);
+
   const handleCopyPlace = (place: CampusLocation) => {
     const url = buildGoogleMapsSearchUrl({ latitude: place.latitude, longitude: place.longitude });
     navigator.clipboard?.writeText(`${place.name} (${place.code})\n${url}`);
@@ -379,6 +446,62 @@ export const CampusNavigatorModule: React.FC<CampusNavigatorModuleProps> = ({
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Interactive Google Map + Places (New) Search */}
+            <div className="p-3 rounded-2xl bg-[#141821] border border-[#2A2E35] space-y-2.5">
+              <CampusGoogleMap
+                centerLat={mapCenterLat}
+                centerLng={mapCenterLng}
+                defaultZoom={mapDefaultZoom}
+                locations={filteredLocations}
+                selectedPlaceId={selectedPlace?.id}
+                onSelectLocation={handleSelectPlace}
+                searchedPlace={searchedPlace}
+                onSelectGooglePlace={setSearchedPlace}
+                showPlacesSearch={true}
+                focusCoords={
+                  searchedPlace
+                    ? searchedPlace.location
+                    : selectedPlace
+                    ? { lat: selectedPlace.latitude, lng: selectedPlace.longitude }
+                    : null
+                }
+                heightClassName="h-[340px] md:h-[380px]"
+              />
+              {searchedPlace && (
+                <div className="p-3 rounded-xl bg-[#0B0D11] border border-blue-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <p className="font-bold text-white">{searchedPlace.name}</p>
+                    <p className="text-[11px] text-[#9CA3AF]">{searchedPlace.formattedAddress}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={buildGoogleMapsDirectionsUrl({
+                        origin: activeOriginForUrl,
+                        destination: {
+                          latitude: searchedPlace.location.lat,
+                          longitude: searchedPlace.location.lng,
+                        },
+                        travelMode,
+                      })}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={handleTrackDirectionsOpen}
+                      className="px-3 py-1.5 rounded-lg bg-[#F5C518] text-[#0B0D11] font-bold text-[11px] flex items-center gap-1"
+                    >
+                      <Navigation className="w-3 h-3" /> Directions <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => setSearchedPlace(null)}
+                      className="px-2.5 py-1.5 rounded-lg border border-[#2A2E35] text-[#9CA3AF] hover:text-white text-[11px] cursor-pointer"
+                    >
+                      Clear Pin
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Places Grid */}
@@ -628,12 +751,47 @@ export const CampusNavigatorModule: React.FC<CampusNavigatorModuleProps> = ({
               ))}
             </div>
 
-            {routeMetrics && (
-              <div className="text-xs font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg">
-                Straight-line Haversine: {routeMetrics.meters} m (~{routeMetrics.minutes} min {travelMode})
-              </div>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {liveRouteState.loading && (
+                <span className="text-xs font-mono text-[#F5C518] bg-[#F5C518]/10 border border-[#F5C518]/20 px-3 py-1.5 rounded-lg">
+                  Computing live Google route...
+                </span>
+              )}
+              {liveRouteDetails && !liveRouteState.loading && (
+                <div className="text-xs font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg">
+                  Google Routes: {liveRouteDetails.distanceMeters < 1000
+                    ? `${liveRouteDetails.distanceMeters} m`
+                    : `${(liveRouteDetails.distanceMeters / 1000).toFixed(2)} km`}{' '}
+                  (~{Math.max(1, Math.round(liveRouteDetails.durationMillis / 60000))} min {travelMode})
+                </div>
+              )}
+              {!liveRouteDetails && routeMetrics && !liveRouteState.loading && (
+                <div className="text-xs font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-lg">
+                  Est. Haversine: {routeMetrics.meters} m (~{routeMetrics.minutes} min {travelMode})
+                </div>
+              )}
+            </div>
           </div>
+
+          {liveRouteState.error && (
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+              {liveRouteState.error} You can still launch turn-by-turn navigation directly in Google Maps below.
+            </div>
+          )}
+
+          {/* Live Google Maps Interactive Route Preview */}
+          <CampusGoogleMap
+            centerLat={mapCenterLat}
+            centerLng={mapCenterLng}
+            defaultZoom={mapDefaultZoom}
+            customPins={directionsPins}
+            routeOrigin={routeOriginForMap}
+            routeDestination={routeDestForMap}
+            routeTravelMode={toRoutesTravelMode(travelMode)}
+            onRouteSummary={setLiveRouteDetails}
+            onRouteStateChange={setLiveRouteState}
+            heightClassName="h-[340px] md:h-[400px]"
+          />
 
           <div className="flex flex-wrap gap-3">
             <a

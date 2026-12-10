@@ -36,6 +36,7 @@ import {
   buildGoogleMapsSearchUrl,
   calculateHaversineMeters,
 } from '../../utils/maps';
+import { CampusGoogleMap, type CustomMapPin } from '../maps/CampusGoogleMap';
 
 interface LocateFriendPanelProps {
   user: UserProfile;
@@ -725,6 +726,69 @@ export const LocateFriendPanel: React.FC<LocateFriendPanelProps> = ({
                     {renderSpotCard(`Your Shared Location (${user.name})`, myShare)}
                     {renderSpotCard(`${otherName}'s Shared Location`, friendShare)}
                   </div>
+
+                  {(myShare?.latitude != null && myShare?.longitude != null) ||
+                  (friendShare?.latitude != null && friendShare?.longitude != null) ? (
+                    (() => {
+                      const meetupPins: CustomMapPin[] = [];
+                      if (myShare?.latitude != null && myShare?.longitude != null) {
+                        meetupPins.push({
+                          id: `my-share-${session.id}`,
+                          label: `You (${myShare.building})`,
+                          subtitle: myShare.nearbyLandmark,
+                          lat: myShare.latitude,
+                          lng: myShare.longitude,
+                          background: '#10B981',
+                          borderColor: '#065F46',
+                          glyphColor: '#FFFFFF',
+                          glyphText: 'YOU',
+                        });
+                      }
+                      if (friendShare?.latitude != null && friendShare?.longitude != null) {
+                        meetupPins.push({
+                          id: `friend-share-${session.id}`,
+                          label: `${otherName} (${friendShare.building})`,
+                          subtitle: friendShare.nearbyLandmark,
+                          lat: friendShare.latitude,
+                          lng: friendShare.longitude,
+                          background: '#F5C518',
+                          borderColor: '#0B0D11',
+                          glyphColor: '#0B0D11',
+                          glyphText: 'FRD',
+                        });
+                      }
+                      const centerLat =
+                        friendShare?.latitude ?? myShare?.latitude ?? university?.mapConfig.centerLat ?? 11.1512;
+                      const centerLng =
+                        friendShare?.longitude ?? myShare?.longitude ?? university?.mapConfig.centerLng ?? 7.6485;
+                      const bothHaveGps =
+                        myShare?.latitude != null &&
+                        myShare?.longitude != null &&
+                        friendShare?.latitude != null &&
+                        friendShare?.longitude != null;
+
+                      return (
+                        <CampusGoogleMap
+                          centerLat={centerLat}
+                          centerLng={centerLng}
+                          defaultZoom={16}
+                          customPins={meetupPins}
+                          routeOrigin={
+                            bothHaveGps
+                              ? { lat: myShare!.latitude!, lng: myShare!.longitude! }
+                              : null
+                          }
+                          routeDestination={
+                            bothHaveGps
+                              ? { lat: friendShare!.latitude!, lng: friendShare!.longitude! }
+                              : null
+                          }
+                          routeTravelMode="WALKING"
+                          heightClassName="h-[260px]"
+                        />
+                      );
+                    })()
+                  ) : null}
                 </div>
               );
             })

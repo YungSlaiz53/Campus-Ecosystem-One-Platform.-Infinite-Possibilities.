@@ -89,3 +89,48 @@ export function applyLocationPrecision(
     longitude: Number(coords.longitude.toFixed(3)),
   };
 }
+
+/**
+ * Maps lowercase app travel modes to Google Maps Routes JS SDK uppercase TravelModeString constants.
+ */
+export function toRoutesTravelMode(mode: TravelMode): google.maps.TravelModeString {
+  switch (mode) {
+    case 'driving':
+      return 'DRIVING';
+    case 'bicycling':
+      return 'BICYCLING';
+    case 'transit':
+      return 'TRANSIT';
+    case 'walking':
+    default:
+      return 'WALKING';
+  }
+}
+
+/**
+ * Tier 2 Google Maps Platform quota exhaustion detector for async SDK & REST errors.
+ * Ignores normal empty results (ZERO_RESULTS / NOT_FOUND) to avoid false positives.
+ */
+export function dispatchGmpQuotaIfExceeded(err: unknown): boolean {
+  if (typeof window === 'undefined' || !err) return false;
+  const text =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'object' && err !== null && 'status' in err
+      ? `${String((err as { status?: unknown }).status)} ${JSON.stringify(err)}`
+      : String(err);
+
+  const isQuotaError =
+    text.includes('RESOURCE_EXHAUSTED') ||
+    text.includes('OVER_QUERY_LIMIT') ||
+    text.includes('OverQuotaMapError') ||
+    text.includes('QuotaExceededError') ||
+    /\b429\b/.test(text);
+
+  if (isQuotaError) {
+    window.dispatchEvent(new CustomEvent('gmp-quota-exceeded'));
+    return true;
+  }
+  return false;
+}
+
